@@ -317,7 +317,10 @@
       <h2 style="font-size: 1.8rem; font-weight: 800; color: var(--dp-red-bright); margin-bottom: 8px;">🔐 Unlock Vault</h2>
       <p style="color: var(--dp-text-dim); font-size: 0.9rem; margin-bottom: 16px;">Enter your master key to access your secure password vault.</p>
       <input type="password" id="masterKeyInput" class="dp-input" placeholder="Enter master key" style="text-align: center; margin-bottom: 12px;">
-      <button class="dp-btn dp-btn-primary" onclick="verifyKey()" id="verifyKeyBtn" style="width: 100%;">Unlock</button>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <button class="dp-btn dp-btn-primary" onclick="verifyKey()" id="verifyKeyBtn" style="flex: 1;">Unlock</button>
+        <button type="button" class="dp-btn dp-btn-danger" onclick="goBack()" id="gateBackBtn">← Back</button>
+      </div>
       <div id="keyError" style="color: var(--dp-danger); font-size: 0.85rem; margin-top: 8px; display: none;">Invalid key. Please try again.</div>
     </div>
   </div>
@@ -327,7 +330,7 @@
     
     <aside class="vault-sidebar">
       <div class="sidebar-header">
-        <a href="#" onclick="history.back(); return false;" style="color: var(--dp-text-dim); text-decoration: none; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
+        <a href="#" onclick="goBack(); return false;" style="color: var(--dp-text-dim); text-decoration: none; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
           ← Back
         </a>
         <h1>🔐 Kaizen Vault</h1>
@@ -510,6 +513,6 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="/js/vault.js"></script>
+  <script src="/js/vault.js?v=2"></script>
 </body>
 </html>

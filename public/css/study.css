@@ -264,9 +264,11 @@ a.btn {
   background: var(--pill-bg);
   color: var(--text-secondary);
   border: 1px solid var(--border);
+  font-family: inherit;
   font-size: 0.8rem;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
   transition: all var(--transition);
   white-space: nowrap;
 }
@@ -277,7 +279,8 @@ a.btn {
   color: var(--text-primary);
 }
 
-.header-nav-link svg {
+.header-nav-link svg,
+.header-nav-link i {
   flex-shrink: 0;
   color: var(--accent);
 }

@@ -35,6 +35,26 @@ window.addEventListener('popstate', (e) => {
   if (editModal) editModal.classList.remove('active');
 });
 
+function goBack() {
+  let sameOriginReferrer = '';
+  if (document.referrer) {
+    try {
+      const refUrl = new URL(document.referrer);
+      if (refUrl.origin === window.location.origin && refUrl.pathname !== window.location.pathname) {
+        sameOriginReferrer = document.referrer;
+      }
+    } catch {}
+  }
+
+  if (window.history.length > 1) {
+    window.history.back();
+  } else if (sameOriginReferrer) {
+    window.location.href = sameOriginReferrer;
+  } else {
+    window.location.href = '/';
+  }
+}
+
 function showToast(msg, type = 'success') {
   const t = document.getElementById('toast');
   t.textContent = msg;

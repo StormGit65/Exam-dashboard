@@ -161,6 +161,7 @@ class UnifiedStudyApp {
     });
 
     // Header & fullscreen controls
+    document.getElementById('studyBackBtn')?.addEventListener('click', () => this.goBack());
     document.getElementById('fullscreenVideoBtn').addEventListener('click', () => this.fullscreenVideo());
     document.getElementById('fullscreenDocsBtn').addEventListener('click', () => this.fullscreenDocs());
     document.getElementById('fullscreenAllBtn').addEventListener('click', () => this.fullscreenAll());
@@ -3026,6 +3027,26 @@ class UnifiedStudyApp {
         progressBar.value = progress;
       }
       document.getElementById('currentTime').textContent = this.formatMusicTime(this.audioPlayer.currentTime || 0);
+    }
+  }
+
+  goBack() {
+    let sameOriginReferrer = '';
+    if (document.referrer) {
+      try {
+        const refUrl = new URL(document.referrer);
+        if (refUrl.origin === window.location.origin && refUrl.pathname !== window.location.pathname) {
+          sameOriginReferrer = document.referrer;
+        }
+      } catch {}
+    }
+
+    if (window.history.length > 1) {
+      window.history.back();
+    } else if (sameOriginReferrer) {
+      window.location.href = sameOriginReferrer;
+    } else {
+      window.location.href = '/';
     }
   }
 

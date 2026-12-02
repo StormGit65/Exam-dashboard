@@ -125,14 +125,35 @@ function openMyDesk() {
 }
 
 function closeMyDesk() {
-  const overlay = document.getElementById('deskModalOverlay');
-  if (overlay) overlay.classList.remove('active');
-  document.body.style.overflow = '';
-  if (
+  const isStandaloneDeskRoute = (
     window.location.pathname === '/desk' ||
     new URLSearchParams(window.location.search).get('desk') === '1' ||
     window.location.hash === '#desk'
-  ) {
+  );
+
+  if (isStandaloneDeskRoute && document.referrer) {
+    try {
+      const refUrl = new URL(document.referrer);
+      const isDifferentOriginPage =
+        refUrl.origin === window.location.origin &&
+        refUrl.pathname !== '/desk' &&
+        refUrl.pathname !== '/' &&
+        refUrl.pathname !== '/index.html';
+      if (isDifferentOriginPage) {
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.location.href = document.referrer;
+        }
+        return;
+      }
+    } catch {}
+  }
+
+  const overlay = document.getElementById('deskModalOverlay');
+  if (overlay) overlay.classList.remove('active');
+  document.body.style.overflow = '';
+  if (isStandaloneDeskRoute) {
     history.replaceState(null, '', '/');
   }
   setDeskJournalFullscreen(false);
