@@ -496,6 +496,16 @@ initTheme();
 initTimeDropdowns();
 loadExams();
 
+if (
+  window.location.pathname === '/desk' ||
+  new URLSearchParams(window.location.search).get('desk') === '1' ||
+  window.location.hash === '#desk'
+) {
+  if (typeof openMyDesk === 'function') {
+    openMyDesk();
+  }
+}
+
 
 function saveExamOrder(gridElement) {
   // Always push the Add button to the end

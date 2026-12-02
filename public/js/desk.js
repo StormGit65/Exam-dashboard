@@ -128,6 +128,13 @@ function closeMyDesk() {
   const overlay = document.getElementById('deskModalOverlay');
   if (overlay) overlay.classList.remove('active');
   document.body.style.overflow = '';
+  if (
+    window.location.pathname === '/desk' ||
+    new URLSearchParams(window.location.search).get('desk') === '1' ||
+    window.location.hash === '#desk'
+  ) {
+    history.replaceState(null, '', '/');
+  }
   setDeskJournalFullscreen(false);
   if (deskTabMode === 'edit') {
     setDeskTabMode('scroll');

@@ -8,7 +8,7 @@
 
 const { MongoClient } = require('mongodb');
 
-const COLLECTIONS = ['exams', 'mocks', 'goals', 'completedEntries', 'deskProfiles', 'vault'];
+const COLLECTIONS = ['exams', 'mocks', 'goals', 'completedEntries', 'deskProfiles', 'vault', 'studyWorkspaces'];
 const MAX_SNAPSHOTS = 5;
 
 // Current sync state — exported for API access
@@ -666,6 +666,81 @@ async function manualPull(localDb, atlasDb, localClient, atlasClient, dbName) {
   return { success: true, timestamp: now, snapshot: snapName };
 }
 
+/**
+ * Sync only the studyWorkspaces collection bi-directionally between localDb and atlasDb
+ * using Document-Level Last-Write-Wins, preserving _syncMeta ordering for other collections.
+ */
+async function syncStudyWorkspacesWithAtlas(localDb, atlasDb) {
+  if (!localDb || !atlasDb) {
+    return {
+      synced: false,
+      mode: syncState.mode,
+      atlasConnected: !!atlasDb
+    };
+  }
+
+  const localUpdatedBefore = await getLastUpdated(localDb);
+  const atlasUpdatedBefore = await getLastUpdated(atlasDb);
+  const localTimeBefore = localUpdatedBefore ? new Date(localUpdatedBefore).getTime() : 0;
+  const atlasTimeBefore = atlasUpdatedBefore ? new Date(atlasUpdatedBefore).getTime() : 0;
+  const wasLocalAhead = localTimeBefore > atlasTimeBefore;
+
+  const localDocs = await localDb.collection('studyWorkspaces').find({}).toArray();
+  const atlasDocs = await atlasDb.collection('studyWorkspaces').find({}).toArray();
+
+  const mergedDocsMap = new Map();
+  for (const doc of localDocs) {
+    mergedDocsMap.set(doc._id.toString(), doc);
+  }
+  for (const doc of atlasDocs) {
+    const existing = mergedDocsMap.get(doc._id.toString());
+    if (!existing || getDocTimestamp(doc) > getDocTimestamp(existing)) {
+      mergedDocsMap.set(doc._id.toString(), doc);
+    }
+  }
+
+  for (const doc of mergedDocsMap.values()) {
+    const { _id, ...docWithoutId } = doc;
+    const upsertOp = { $set: docWithoutId, $setOnInsert: { _id } };
+    try {
+      await localDb.collection('studyWorkspaces').updateOne({ _id }, upsertOp, { upsert: true });
+    } catch {
+      try { await localDb.collection('studyWorkspaces').replaceOne({ _id }, doc, { upsert: true }); } catch {}
+    }
+    try {
+      await atlasDb.collection('studyWorkspaces').updateOne({ _id }, upsertOp, { upsert: true });
+    } catch {
+      try { await atlasDb.collection('studyWorkspaces').replaceOne({ _id }, doc, { upsert: true }); } catch {}
+    }
+  }
+
+  const now = new Date();
+  await localDb.collection('_syncMeta').updateOne(
+    { _id: 'sync' },
+    { $set: { lastUpdated: now } },
+    { upsert: true }
+  );
+
+  // If other local edits were not ahead, keep both timestamps identical (IN_SYNC).
+  // Otherwise leave Atlas 1s behind so pending local edits still push on shutdown.
+  const atlasTs = wasLocalAhead ? new Date(now.getTime() - 1000) : now;
+  await atlasDb.collection('_syncMeta').updateOne(
+    { _id: 'sync' },
+    { $set: { lastUpdated: atlasTs } },
+    { upsert: true }
+  );
+
+  syncState.lastSyncTime = now;
+
+  return {
+    synced: true,
+    mode: 'DUAL',
+    atlasConnected: true,
+    count: mergedDocsMap.size,
+    timestamp: now
+  };
+}
+
 module.exports = {
   syncState,
   tryConnect,
@@ -674,6 +749,7 @@ module.exports = {
   pushOnShutdown,
   manualPush,
   manualPull,
+  syncStudyWorkspacesWithAtlas,
   setLastUpdated,
   getLastUpdated,
   listSnapshots,

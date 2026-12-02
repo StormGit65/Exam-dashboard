@@ -19,9 +19,12 @@ let atlasDb = null;   // Atlas MongoDB connection
 let localClient = null;
 let atlasClient = null;
 
-// Ensure uploads directory exists
+// Ensure uploads and study-workspaces directories exist
 const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+const studyWorkspacesDir = path.join(__dirname, 'study-workspaces');
+if (!fs.existsSync(studyWorkspacesDir)) fs.mkdirSync(studyWorkspacesDir, { recursive: true });
 
 // Multer config for file uploads
 const storage = multer.diskStorage({
@@ -35,17 +38,30 @@ const storage = multer.diskStorage({
 const upload = multer({ storage, limits: { fileSize: 50 * 1024 * 1024 } });
 
 // Middleware
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(uploadsDir));
+
+// Study App music directories (serves prebuilt STUDY-APP/music and optional public/study/music)
+const studyMusicDirs = [
+  path.join(__dirname, 'STUDY-APP', 'music'),
+  path.join(__dirname, 'public', 'study', 'music')
+];
+for (const dir of studyMusicDirs) {
+  if (fs.existsSync(dir)) {
+    app.use('/study/music', express.static(dir));
+  }
+}
 
 // ─── Write-tracking middleware ──────────────────────────────
 // Updates _syncMeta.lastUpdated on every successful write operation
 app.use(async (req, res, next) => {
-  // Only track write methods on API routes (not sync routes)
+  // Only track write methods on API routes (not sync routes or Atlas-synced study default routes)
   if (['POST', 'PUT', 'DELETE'].includes(req.method) && 
       req.path.startsWith('/api/') && 
-      !req.path.startsWith('/api/sync/')) {
+      !req.path.startsWith('/api/sync/') &&
+      req.path !== '/api/study/sync' &&
+      !req.path.startsWith('/api/study/default-files')) {
     const originalJson = res.json.bind(res);
     res.json = function (data) {
       // After successful response, update sync timestamp
@@ -61,7 +77,13 @@ app.use(async (req, res, next) => {
 // ─── Database connection guard ──────────────────────────────
 // If no database is connected, serve error page instead of crashing
 app.use((req, res, next) => {
-  if (!db && req.path.startsWith('/api/') && !req.path.startsWith('/api/sync/')) {
+  if (
+    !db &&
+    req.path.startsWith('/api/') &&
+    !req.path.startsWith('/api/sync/') &&
+    req.path !== '/api/study/music' &&
+    !req.path.startsWith('/api/study/default-files')
+  ) {
     return res.status(503).json({ 
       error: 'Database not connected', 
       mode: sync.syncState.mode,
@@ -114,6 +136,9 @@ async function connectDB() {
   
   // Run startup sync
   await sync.syncOnStartup(localDb, atlasDb, mode, localClient, atlasClient, DB_NAME);
+  
+  // Sync local study-workspaces/*.json files with primary DB
+  await syncStudyFilesWithDb(db);
   
   // Create a local JSON backup after sync is complete
   await createStartupBackup(db);
@@ -1498,6 +1523,7 @@ app.post('/api/sync/pull', async (req, res) => {
       return res.status(400).json({ error: 'Both local and Atlas must be connected for manual pull' });
     }
     const result = await sync.manualPull(localDb, atlasDb, localClient, atlasClient, DB_NAME);
+    await syncStudyFilesWithDb(db);
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1527,6 +1553,9 @@ app.post('/api/sync/restore', async (req, res) => {
     // Prune old snapshots
     await sync.pruneSnapshots(client, DB_NAME);
     
+    if (targetDb === db) {
+      await syncStudyFilesWithDb(db);
+    }
     res.json({ success: true, message: `Restored from ${snapshotName}` });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1570,11 +1599,804 @@ app.post('/api/sync/reconnect', async (req, res) => {
   }
 });
 
+// ─── STUDY APP ROUTES (NOTES & WORKSPACES) ───────────────────
+
+const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.aac']);
+
+function scanStudyMusicFiles() {
+  const found = new Set();
+  for (const dir of studyMusicDirs) {
+    if (!fs.existsSync(dir)) continue;
+    try {
+      for (const file of fs.readdirSync(dir)) {
+        const ext = path.extname(file).toLowerCase();
+        if (AUDIO_EXTENSIONS.has(ext)) found.add(file);
+      }
+    } catch {}
+  }
+  const files = Array.from(found).sort((a, b) => a.localeCompare(b));
+  return {
+    files,
+    lastUpdated: new Date().toISOString(),
+    count: files.length
+  };
+}
+
+function normalizeStudyVideosInput(rawBody, fallbackName = 'Study Workspace') {
+  // Support single-video notes export ({ videoId, videoTitle, videoUrl, notes, folders })
+  if (rawBody && rawBody.videoId && Array.isArray(rawBody.notes) && !rawBody.metadata && !rawBody.videos) {
+    const folders = Array.isArray(rawBody.folders) ? rawBody.folders.map(String) : [];
+    return {
+      name: (rawBody.videoTitle || fallbackName || 'Imported Video Notes').toString().trim(),
+      folders,
+      videosList: [{
+        videoId: String(rawBody.videoId),
+        videoTitle: rawBody.videoTitle || 'Imported Video',
+        videoUrl: rawBody.videoUrl || '',
+        folders,
+        notes: rawBody.notes,
+        lastModified: rawBody.savedAt || new Date().toISOString()
+      }],
+      lastVideoId: String(rawBody.videoId),
+      createdAt: rawBody.savedAt ? new Date(rawBody.savedAt) : new Date()
+    };
+  }
+
+  // Support legacy { [videoId]: { videoTitle, videoUrl, notes, tags } }
+  if (rawBody && !rawBody.metadata && !rawBody.videos && !rawBody.videosList && !rawBody.name && typeof rawBody === 'object') {
+    const legacyFolders = new Set();
+    const videosList = [];
+    for (const [videoId, videoData] of Object.entries(rawBody)) {
+      if (!videoData || typeof videoData !== 'object') continue;
+      const vFolders = Array.isArray(videoData.folders)
+        ? videoData.folders
+        : (Array.isArray(videoData.tags) ? videoData.tags : []);
+      vFolders.forEach(f => legacyFolders.add(String(f)));
+      videosList.push({
+        videoId: String(videoData.videoId || videoId),
+        videoTitle: videoData.videoTitle || 'Unknown Video',
+        videoUrl: videoData.videoUrl || '',
+        folders: vFolders.map(String),
+        notes: Array.isArray(videoData.notes) ? videoData.notes : [],
+        lastModified: videoData.lastModified || new Date().toISOString()
+      });
+    }
+    return {
+      name: fallbackName || 'Imported Workspace',
+      folders: Array.from(legacyFolders),
+      videosList,
+      lastVideoId: null,
+      createdAt: new Date()
+    };
+  }
+
+  const name = (rawBody.name || rawBody.metadata?.name || fallbackName || 'Study Workspace').toString().trim() || 'Study Workspace';
+  const foldersRaw = Array.isArray(rawBody.folders)
+    ? rawBody.folders
+    : (Array.isArray(rawBody.metadata?.folders) ? rawBody.metadata.folders : []);
+  const folders = Array.from(new Set(foldersRaw.map(f => String(f).trim()).filter(Boolean)));
+  const videosSource = rawBody.videosList || rawBody.videos || {};
+  const arr = Array.isArray(videosSource) ? videosSource : Object.values(videosSource);
+
+  const videosList = arr
+    .filter(v => v && v.videoId)
+    .map(v => ({
+      videoId: String(v.videoId),
+      videoTitle: v.videoTitle || 'Untitled Video',
+      videoUrl: v.videoUrl || '',
+      folders: Array.isArray(v.folders) ? v.folders.map(String) : [],
+      notes: Array.isArray(v.notes)
+        ? v.notes.map(n => ({
+            timestamp: Number(n.timestamp) || 0,
+            content: String(n.content || ''),
+            tag: n.tag || 'general',
+            customTag: n.customTag || '',
+            priority: n.priority || 'medium',
+            highlight: n.highlight || 'none',
+            createdAt: n.createdAt || new Date().toISOString(),
+            ...(n.updatedAt ? { updatedAt: n.updatedAt } : {})
+          }))
+        : [],
+      lastModified: v.lastModified || new Date().toISOString()
+    }));
+
+  const createdAtRaw = rawBody.createdAt || rawBody.metadata?.createdAt;
+  const createdAt = createdAtRaw ? new Date(createdAtRaw) : new Date();
+
+  return {
+    name,
+    folders,
+    videosList,
+    lastVideoId: rawBody.lastVideoId || null,
+    createdAt: isNaN(createdAt.getTime()) ? new Date() : createdAt
+  };
+}
+
+function serializeStudyWorkspace(doc) {
+  if (!doc) return null;
+  const name = doc.name || doc.metadata?.name || 'Study Workspace';
+  const folders = Array.isArray(doc.folders)
+    ? doc.folders
+    : (Array.isArray(doc.metadata?.folders) ? doc.metadata.folders : []);
+  const createdAtIso = doc.createdAt ? new Date(doc.createdAt).toISOString() : new Date().toISOString();
+  const updatedAtIso = doc.updatedAt ? new Date(doc.updatedAt).toISOString() : createdAtIso;
+  const rawVideos = doc.videosList || doc.videos || [];
+  const videosArr = Array.isArray(rawVideos) ? rawVideos : Object.values(rawVideos);
+  const videos = {};
+  for (const v of videosArr) {
+    if (!v || !v.videoId) continue;
+    videos[v.videoId] = {
+      videoId: v.videoId,
+      videoTitle: v.videoTitle || 'Untitled Video',
+      videoUrl: v.videoUrl || '',
+      notes: Array.isArray(v.notes) ? v.notes : [],
+      folders: Array.isArray(v.folders) ? v.folders : [],
+      lastModified: v.lastModified || updatedAtIso
+    };
+  }
+  return {
+    _id: doc._id,
+    name,
+    fileName: doc.fileName || `${sanitizeWorkspaceBaseName(name)}.json`,
+    folders,
+    videos,
+    metadata: {
+      name,
+      folders,
+      createdAt: createdAtIso,
+      updatedAt: updatedAtIso,
+      ...(doc._id ? { workspaceId: String(doc._id) } : {})
+    },
+    lastVideoId: doc.lastVideoId || null,
+    createdAt: createdAtIso,
+    updatedAt: updatedAtIso
+  };
+}
+
+function sanitizeWorkspaceBaseName(name) {
+  return String(name || 'workspace')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 80) || 'workspace';
+}
+
+function safeStudyFilePath(fileName) {
+  const base = path.basename(String(fileName || ''));
+  if (!base || !base.toLowerCase().endsWith('.json')) return null;
+  const resolved = path.resolve(studyWorkspacesDir, base);
+  const dirResolved = path.resolve(studyWorkspacesDir);
+  if (!resolved.startsWith(dirResolved + path.sep)) return null;
+  return { fileName: base, fullPath: resolved };
+}
+
+function resolveUniqueWorkspaceFileName(name, docId, usedLowerSet) {
+  const base = sanitizeWorkspaceBaseName(name);
+  let candidate = `${base}.json`;
+  if (!usedLowerSet.has(candidate.toLowerCase())) {
+    return candidate;
+  }
+  const suffix = docId ? String(docId).slice(-6) : String(Date.now()).slice(-6);
+  candidate = `${base}_${suffix}.json`;
+  let counter = 2;
+  while (usedLowerSet.has(candidate.toLowerCase())) {
+    candidate = `${base}_${suffix}_${counter}.json`;
+    counter++;
+  }
+  return candidate;
+}
+
+function writeStudyWorkspaceFile(doc, explicitFileName = null) {
+  if (!fs.existsSync(studyWorkspacesDir)) fs.mkdirSync(studyWorkspacesDir, { recursive: true });
+  const serialized = serializeStudyWorkspace(doc);
+  const targetName = explicitFileName || serialized.fileName;
+  const safe = safeStudyFilePath(targetName);
+  if (!safe) return null;
+
+  const payload = {
+    metadata: serialized.metadata,
+    videos: serialized.videos
+  };
+  fs.writeFileSync(safe.fullPath, JSON.stringify(payload, null, 2));
+  return safe.fileName;
+}
+
+function deleteStudyWorkspaceFile(fileName) {
+  const safe = safeStudyFilePath(fileName);
+  if (safe && fs.existsSync(safe.fullPath)) {
+    try { fs.unlinkSync(safe.fullPath); } catch {}
+  }
+}
+
+async function syncStudyFilesWithDb(targetDb) {
+  if (!targetDb) return;
+  try {
+    if (!fs.existsSync(studyWorkspacesDir)) fs.mkdirSync(studyWorkspacesDir, { recursive: true });
+
+    const allDocs = await targetDb.collection('studyWorkspaces').find({}).toArray();
+    const docsById = new Map();
+    const docsByFileLower = new Map();
+    const usedFileLower = new Set();
+
+    for (const doc of allDocs) {
+      docsById.set(String(doc._id), doc);
+      if (doc.fileName) {
+        docsByFileLower.set(doc.fileName.toLowerCase(), doc);
+        if (!doc.deleted) usedFileLower.add(doc.fileName.toLowerCase());
+      }
+    }
+
+    const filesOnDisk = fs.readdirSync(studyWorkspacesDir).filter(f => f.toLowerCase().endsWith('.json'));
+    for (const file of filesOnDisk) {
+      const safe = safeStudyFilePath(file);
+      if (!safe) continue;
+      let parsed;
+      let stat;
+      try {
+        stat = fs.statSync(safe.fullPath);
+        parsed = JSON.parse(fs.readFileSync(safe.fullPath, 'utf8'));
+      } catch {
+        continue;
+      }
+
+      const workspaceIdMeta = parsed?.metadata?.workspaceId ? String(parsed.metadata.workspaceId) : null;
+      let matchedDoc = (workspaceIdMeta && docsById.get(workspaceIdMeta)) || docsByFileLower.get(file.toLowerCase()) || null;
+
+      if (matchedDoc) {
+        if (matchedDoc.deleted) {
+          const deletedAtMs = new Date(matchedDoc.updatedAt || matchedDoc.createdAt || 0).getTime();
+          if (workspaceIdMeta || deletedAtMs >= stat.mtimeMs - 2000) {
+            deleteStudyWorkspaceFile(file);
+          }
+          continue;
+        }
+
+        const dbTime = new Date(matchedDoc.updatedAt || matchedDoc.createdAt || 0).getTime();
+        const fileTime = stat.mtimeMs;
+        if (fileTime > dbTime + 2000) {
+          const norm = normalizeStudyVideosInput(parsed, file.replace(/\.json$/i, ''));
+          const updatedAt = new Date(fileTime);
+          await targetDb.collection('studyWorkspaces').updateOne(
+            { _id: matchedDoc._id },
+            {
+              $set: {
+                name: norm.name,
+                folders: norm.folders,
+                videosList: norm.videosList,
+                fileName: file,
+                updatedAt
+              }
+            }
+          );
+          matchedDoc.name = norm.name;
+          matchedDoc.folders = norm.folders;
+          matchedDoc.videosList = norm.videosList;
+          matchedDoc.fileName = file;
+          matchedDoc.updatedAt = updatedAt;
+        } else if (dbTime > fileTime + 2000 || !workspaceIdMeta) {
+          if (!matchedDoc.fileName) {
+            matchedDoc.fileName = file;
+            await targetDb.collection('studyWorkspaces').updateOne(
+              { _id: matchedDoc._id },
+              { $set: { fileName: file } }
+            );
+          }
+          writeStudyWorkspaceFile(matchedDoc, matchedDoc.fileName);
+        }
+        usedFileLower.add((matchedDoc.fileName || file).toLowerCase());
+      } else {
+        // Brand-new .json workspace file placed in study-workspaces/
+        const norm = normalizeStudyVideosInput(parsed, file.replace(/\.json$/i, ''));
+        const now = new Date(stat.mtimeMs || Date.now());
+        const newDoc = {
+          name: norm.name,
+          fileName: file,
+          folders: norm.folders,
+          videosList: norm.videosList,
+          lastVideoId: norm.lastVideoId || null,
+          createdAt: norm.createdAt,
+          updatedAt: now,
+          deleted: false
+        };
+        const result = await targetDb.collection('studyWorkspaces').insertOne(newDoc);
+        newDoc._id = result.insertedId;
+        docsById.set(String(newDoc._id), newDoc);
+        docsByFileLower.set(file.toLowerCase(), newDoc);
+        usedFileLower.add(file.toLowerCase());
+        writeStudyWorkspaceFile(newDoc, file);
+      }
+    }
+
+    // Materialize active DB workspaces that don't yet have a file in study-workspaces/
+    for (const doc of allDocs) {
+      if (doc.deleted) continue;
+      let targetFile = doc.fileName;
+      if (!targetFile) {
+        targetFile = resolveUniqueWorkspaceFileName(doc.name, doc._id, usedFileLower);
+        usedFileLower.add(targetFile.toLowerCase());
+        doc.fileName = targetFile;
+        await targetDb.collection('studyWorkspaces').updateOne(
+          { _id: doc._id },
+          { $set: { fileName: targetFile } }
+        );
+      }
+      const safe = safeStudyFilePath(targetFile);
+      if (safe && !fs.existsSync(safe.fullPath)) {
+        writeStudyWorkspaceFile(doc, targetFile);
+      }
+    }
+  } catch (err) {
+    console.error('  ⚠ Study file sync error:', err.message);
+  }
+}
+
+app.get('/api/study/music', (req, res) => {
+  res.json(scanStudyMusicFiles());
+});
+
+app.get('/study/music-files.json', (req, res) => {
+  res.json(scanStudyMusicFiles());
+});
+
+// List workspace JSON files stored in PrepDashboard's study-workspaces/ directory
+app.get('/api/study/default-files', async (req, res) => {
+  try {
+    if (db) {
+      await syncStudyFilesWithDb(db);
+    }
+    if (!fs.existsSync(studyWorkspacesDir)) fs.mkdirSync(studyWorkspacesDir, { recursive: true });
+    const files = fs.readdirSync(studyWorkspacesDir).filter(f => f.toLowerCase().endsWith('.json'));
+
+    const items = [];
+    for (const file of files) {
+      const safe = safeStudyFilePath(file);
+      if (!safe) continue;
+      try {
+        const stat = fs.statSync(safe.fullPath);
+        const parsed = JSON.parse(fs.readFileSync(safe.fullPath, 'utf8'));
+        const norm = normalizeStudyVideosInput(parsed, file.replace(/\.json$/i, ''));
+        const noteCount = norm.videosList.reduce((sum, v) => sum + (v.notes ? v.notes.length : 0), 0);
+        items.push({
+          fileName: file,
+          name: norm.name,
+          workspaceId: parsed?.metadata?.workspaceId || null,
+          folderCount: norm.folders.length,
+          videoCount: norm.videosList.length,
+          noteCount,
+          updatedAt: parsed?.metadata?.updatedAt || stat.mtime.toISOString(),
+          sizeBytes: stat.size
+        });
+      } catch {}
+    }
+
+    items.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    res.json({
+      directory: 'study-workspaces',
+      mode: sync.syncState.mode,
+      dbConnected: !!db,
+      atlasConnected: !!atlasDb,
+      files: items
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Default Save: Save workspace JSON to study-workspaces/ + DB + sync to Atlas
+app.post('/api/study/default-files/save', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const shouldSyncAtlas = body.syncAtlas !== false;
+    const normalized = normalizeStudyVideosInput(body);
+    const now = new Date();
+    let savedDoc = null;
+    let fileName = body.fileName || null;
+
+    if (db) {
+      const activeDocs = await db.collection('studyWorkspaces').find({ deleted: { $ne: true } }).toArray();
+      const requestedId = body._id && ObjectId.isValid(body._id) ? new ObjectId(body._id) : null;
+      const existing = requestedId
+        ? activeDocs.find(d => String(d._id) === String(requestedId))
+        : null;
+
+      const usedLower = new Set(
+        activeDocs
+          .filter(d => !existing || String(d._id) !== String(existing._id))
+          .map(d => (d.fileName || '').toLowerCase())
+          .filter(Boolean)
+      );
+
+      if (existing) {
+        const oldFileName = existing.fileName;
+        const resolvedName = resolveUniqueWorkspaceFileName(normalized.name, existing._id, usedLower);
+        fileName = resolvedName;
+
+        await db.collection('studyWorkspaces').updateOne(
+          { _id: existing._id },
+          {
+            $set: {
+              name: normalized.name,
+              fileName,
+              folders: normalized.folders,
+              videosList: normalized.videosList,
+              lastVideoId: normalized.lastVideoId,
+              updatedAt: now
+            }
+          }
+        );
+        if (oldFileName && oldFileName !== fileName) {
+          deleteStudyWorkspaceFile(oldFileName);
+        }
+        savedDoc = await db.collection('studyWorkspaces').findOne({ _id: existing._id });
+      } else {
+        const doc = {
+          name: normalized.name,
+          folders: normalized.folders,
+          videosList: normalized.videosList,
+          lastVideoId: normalized.lastVideoId,
+          createdAt: normalized.createdAt,
+          updatedAt: now,
+          deleted: false
+        };
+        const result = await db.collection('studyWorkspaces').insertOne(doc);
+        doc._id = result.insertedId;
+        fileName = resolveUniqueWorkspaceFileName(normalized.name, doc._id, usedLower);
+        doc.fileName = fileName;
+        await db.collection('studyWorkspaces').updateOne({ _id: doc._id }, { $set: { fileName } });
+        savedDoc = doc;
+      }
+
+      fileName = writeStudyWorkspaceFile(savedDoc, fileName);
+    } else {
+      const fallbackFile = fileName && safeStudyFilePath(fileName)
+        ? safeStudyFilePath(fileName).fileName
+        : `${sanitizeWorkspaceBaseName(normalized.name)}.json`;
+      savedDoc = {
+        name: normalized.name,
+        fileName: fallbackFile,
+        folders: normalized.folders,
+        videosList: normalized.videosList,
+        lastVideoId: normalized.lastVideoId,
+        createdAt: normalized.createdAt,
+        updatedAt: now
+      };
+      fileName = writeStudyWorkspaceFile(savedDoc, fallbackFile);
+    }
+
+    let atlasSync = { synced: false, mode: sync.syncState.mode };
+    if (shouldSyncAtlas && localDb && atlasDb) {
+      atlasSync = await sync.syncStudyWorkspacesWithAtlas(localDb, atlasDb);
+      await syncStudyFilesWithDb(db);
+      if (savedDoc?._id) {
+        const refreshed = await db.collection('studyWorkspaces').findOne({ _id: savedDoc._id });
+        if (refreshed) savedDoc = refreshed;
+      }
+    } else if (db && sync.syncState.mode === 'ATLAS_ONLY') {
+      atlasSync = { synced: true, mode: 'ATLAS_ONLY', atlasConnected: true };
+    } else if (db) {
+      await sync.setLastUpdated(db).catch(() => {});
+    }
+
+    res.json({
+      success: true,
+      directory: 'study-workspaces',
+      fileName,
+      atlasSynced: !!atlasSync.synced,
+      mode: sync.syncState.mode,
+      workspace: serializeStudyWorkspace(savedDoc)
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Default Load: Load a workspace JSON file from study-workspaces/, import/update DB, and optionally sync Atlas
+app.post('/api/study/default-files/load', async (req, res) => {
+  try {
+    const { fileName, syncAtlas } = req.body || {};
+    const safe = safeStudyFilePath(fileName);
+    if (!safe || !fs.existsSync(safe.fullPath)) {
+      return res.status(404).json({ error: 'Workspace file not found in study-workspaces' });
+    }
+
+    const parsed = JSON.parse(fs.readFileSync(safe.fullPath, 'utf8'));
+    const norm = normalizeStudyVideosInput(parsed, safe.fileName.replace(/\.json$/i, ''));
+    const stat = fs.statSync(safe.fullPath);
+    let doc = {
+      name: norm.name,
+      fileName: safe.fileName,
+      folders: norm.folders,
+      videosList: norm.videosList,
+      lastVideoId: norm.lastVideoId,
+      createdAt: norm.createdAt,
+      updatedAt: new Date(stat.mtimeMs || Date.now()),
+      deleted: false
+    };
+
+    let atlasSynced = false;
+    if (db) {
+      const workspaceIdMeta = parsed?.metadata?.workspaceId && ObjectId.isValid(parsed.metadata.workspaceId)
+        ? new ObjectId(parsed.metadata.workspaceId)
+        : null;
+      let existing = workspaceIdMeta
+        ? await db.collection('studyWorkspaces').findOne({ deleted: { $ne: true }, _id: workspaceIdMeta })
+        : null;
+      if (!existing) {
+        existing = await db.collection('studyWorkspaces').findOne({ deleted: { $ne: true }, fileName: safe.fileName });
+      }
+
+      if (existing) {
+        const dbTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+        if (stat.mtimeMs > dbTime + 2000) {
+          await db.collection('studyWorkspaces').updateOne(
+            { _id: existing._id },
+            {
+              $set: {
+                name: doc.name,
+                fileName: safe.fileName,
+                folders: doc.folders,
+                videosList: doc.videosList,
+                updatedAt: doc.updatedAt
+              }
+            }
+          );
+          doc = await db.collection('studyWorkspaces').findOne({ _id: existing._id });
+        } else {
+          doc = existing;
+        }
+      } else {
+        const result = await db.collection('studyWorkspaces').insertOne(doc);
+        doc._id = result.insertedId;
+        writeStudyWorkspaceFile(doc, safe.fileName);
+      }
+
+      if (syncAtlas !== false && localDb && atlasDb) {
+        const syncRes = await sync.syncStudyWorkspacesWithAtlas(localDb, atlasDb);
+        atlasSynced = !!syncRes.synced;
+        await syncStudyFilesWithDb(db);
+        const refreshed = await db.collection('studyWorkspaces').findOne({ _id: doc._id });
+        if (refreshed) doc = refreshed;
+      } else if (sync.syncState.mode === 'ATLAS_ONLY') {
+        atlasSynced = true;
+      }
+    }
+
+    res.json({
+      success: true,
+      directory: 'study-workspaces',
+      fileName: safe.fileName,
+      atlasSynced,
+      mode: sync.syncState.mode,
+      workspace: serializeStudyWorkspace(doc)
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete a workspace file from study-workspaces/ (and soft-delete in DB + Atlas)
+app.delete('/api/study/default-files/:fileName', async (req, res) => {
+  try {
+    const safe = safeStudyFilePath(req.params.fileName);
+    if (!safe) return res.status(400).json({ error: 'Invalid workspace filename' });
+
+    let workspaceIdMeta = null;
+    if (fs.existsSync(safe.fullPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(safe.fullPath, 'utf8'));
+        if (parsed?.metadata?.workspaceId && ObjectId.isValid(parsed.metadata.workspaceId)) {
+          workspaceIdMeta = new ObjectId(parsed.metadata.workspaceId);
+        }
+      } catch {}
+    }
+
+    deleteStudyWorkspaceFile(safe.fileName);
+
+    let atlasSynced = false;
+    if (db) {
+      const query = workspaceIdMeta
+        ? { _id: workspaceIdMeta }
+        : { fileName: safe.fileName, deleted: { $ne: true } };
+      await db.collection('studyWorkspaces').updateMany(query, {
+        $set: { deleted: true, updatedAt: new Date() }
+      });
+
+      if (localDb && atlasDb) {
+        const syncRes = await sync.syncStudyWorkspacesWithAtlas(localDb, atlasDb);
+        atlasSynced = !!syncRes.synced;
+      } else if (sync.syncState.mode === 'ATLAS_ONLY') {
+        atlasSynced = true;
+      } else {
+        await sync.setLastUpdated(db).catch(() => {});
+      }
+    }
+
+    res.json({ success: true, atlasSynced, mode: sync.syncState.mode });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Explicit bi-directional sync between study-workspaces/, local MongoDB, and Atlas
+app.post('/api/study/sync', async (req, res) => {
+  try {
+    if (!db) {
+      return res.status(503).json({ error: 'Database not connected', mode: sync.syncState.mode });
+    }
+    await syncStudyFilesWithDb(db);
+    let syncRes = { synced: false, mode: sync.syncState.mode, atlasConnected: !!atlasDb };
+    if (localDb && atlasDb) {
+      syncRes = await sync.syncStudyWorkspacesWithAtlas(localDb, atlasDb);
+      await syncStudyFilesWithDb(db);
+    } else if (sync.syncState.mode === 'ATLAS_ONLY') {
+      syncRes = { synced: true, mode: 'ATLAS_ONLY', atlasConnected: true };
+    }
+    const docs = await db.collection('studyWorkspaces')
+      .find({ deleted: { $ne: true } })
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .toArray();
+    res.json({
+      success: true,
+      directory: 'study-workspaces',
+      atlasSynced: !!syncRes.synced,
+      mode: sync.syncState.mode,
+      workspaces: docs.map(serializeStudyWorkspace)
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/study/workspaces', async (req, res) => {
+  try {
+    await syncStudyFilesWithDb(db);
+    const docs = await db.collection('studyWorkspaces')
+      .find({ deleted: { $ne: true } })
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .toArray();
+    res.json(docs.map(serializeStudyWorkspace));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/study/workspaces/:id', async (req, res) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid workspace ID' });
+    const doc = await db.collection('studyWorkspaces').findOne({ deleted: { $ne: true }, _id: new ObjectId(req.params.id) });
+    if (!doc) return res.status(404).json({ error: 'Workspace not found' });
+    res.json(serializeStudyWorkspace(doc));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/study/workspaces/:id/export', async (req, res) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid workspace ID' });
+    const doc = await db.collection('studyWorkspaces').findOne({ deleted: { $ne: true }, _id: new ObjectId(req.params.id) });
+    if (!doc) return res.status(404).json({ error: 'Workspace not found' });
+    const serialized = serializeStudyWorkspace(doc);
+    res.json({
+      metadata: serialized.metadata,
+      videos: serialized.videos
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/study/workspaces', async (req, res) => {
+  try {
+    const normalized = normalizeStudyVideosInput(req.body || {});
+    const now = new Date();
+    const activeDocs = await db.collection('studyWorkspaces').find({ deleted: { $ne: true } }).toArray();
+    const usedLower = new Set(activeDocs.map(d => (d.fileName || '').toLowerCase()).filter(Boolean));
+
+    const doc = {
+      name: normalized.name,
+      folders: normalized.folders,
+      videosList: normalized.videosList,
+      lastVideoId: normalized.lastVideoId,
+      createdAt: normalized.createdAt,
+      updatedAt: now,
+      deleted: false
+    };
+    const result = await db.collection('studyWorkspaces').insertOne(doc);
+    doc._id = result.insertedId;
+    doc.fileName = resolveUniqueWorkspaceFileName(doc.name, doc._id, usedLower);
+    await db.collection('studyWorkspaces').updateOne({ _id: doc._id }, { $set: { fileName: doc.fileName } });
+    writeStudyWorkspaceFile(doc, doc.fileName);
+
+    res.status(201).json(serializeStudyWorkspace(doc));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/study/workspaces/:id', async (req, res) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid workspace ID' });
+    const workspaceId = new ObjectId(req.params.id);
+    const existing = await db.collection('studyWorkspaces').findOne({ deleted: { $ne: true }, _id: workspaceId });
+    if (!existing) return res.status(404).json({ error: 'Workspace not found' });
+
+    const updates = { updatedAt: new Date() };
+    const oldFileName = existing.fileName;
+    if (req.body.name !== undefined || req.body.metadata?.name !== undefined) {
+      const nextName = (req.body.name ?? req.body.metadata?.name ?? existing.name).toString().trim();
+      if (nextName) updates.name = nextName;
+    }
+    if (req.body.folders !== undefined || req.body.metadata?.folders !== undefined) {
+      const rawFolders = req.body.folders ?? req.body.metadata?.folders;
+      if (Array.isArray(rawFolders)) {
+        updates.folders = Array.from(new Set(rawFolders.map(f => String(f).trim()).filter(Boolean)));
+      }
+    }
+    if (req.body.videos !== undefined || req.body.videosList !== undefined) {
+      const normalized = normalizeStudyVideosInput({
+        name: updates.name || existing.name,
+        folders: updates.folders || existing.folders,
+        videos: req.body.videos,
+        videosList: req.body.videosList
+      });
+      updates.videosList = normalized.videosList;
+    }
+    if (req.body.lastVideoId !== undefined) {
+      updates.lastVideoId = req.body.lastVideoId || null;
+    }
+
+    const activeDocs = await db.collection('studyWorkspaces').find({ deleted: { $ne: true }, _id: { $ne: workspaceId } }).toArray();
+    const usedLower = new Set(activeDocs.map(d => (d.fileName || '').toLowerCase()).filter(Boolean));
+    const desiredName = updates.name || existing.name;
+    if (!oldFileName || (updates.name && updates.name !== existing.name)) {
+      updates.fileName = resolveUniqueWorkspaceFileName(desiredName, workspaceId, usedLower);
+    }
+
+    await db.collection('studyWorkspaces').updateOne({ _id: workspaceId }, { $set: updates });
+    const updated = await db.collection('studyWorkspaces').findOne({ _id: workspaceId });
+    if (oldFileName && updated.fileName && oldFileName !== updated.fileName) {
+      deleteStudyWorkspaceFile(oldFileName);
+    }
+    writeStudyWorkspaceFile(updated, updated.fileName);
+
+    res.json(serializeStudyWorkspace(updated));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/study/workspaces/:id', async (req, res) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'Invalid workspace ID' });
+    const workspaceId = new ObjectId(req.params.id);
+    const existing = await db.collection('studyWorkspaces').findOne({ _id: workspaceId });
+    await db.collection('studyWorkspaces').updateOne(
+      { _id: workspaceId },
+      { $set: { deleted: true, updatedAt: new Date() } }
+    );
+    if (existing?.fileName) {
+      deleteStudyWorkspaceFile(existing.fileName);
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ─── SPA FALLBACK ───────────────────────────────────────────
 
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.get('/desk', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.get('/study', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'study.html'));
 });
 
 app.get('/dashboard', (req, res) => {
@@ -1639,7 +2461,9 @@ function startServer(port) {
   const server = app.listen(currentPort, () => {
     console.log(`\n  Kaizen is running at http://localhost:${currentPort}`);
     console.log(`  Close this terminal or press Ctrl+C to stop the server.\n`);
-    setTimeout(() => openBrowser(currentPort), 1000);
+    if (!process.env.NO_OPEN_BROWSER) {
+      setTimeout(() => openBrowser(currentPort), 1000);
+    }
   });
 
   server.on('error', (err) => {
