@@ -184,10 +184,6 @@ class UnifiedStudyApp {
     // Modals
     this.bindModalEvents();
     document.getElementById('closeInstructionsModal').addEventListener('click', () => this.hideInstructionsModal());
-    const clearCacheBtn = document.getElementById('clearCacheBtn');
-    if (clearCacheBtn) {
-      clearCacheBtn.addEventListener('click', () => this.clearLocalStorageCache());
-    }
 
     // Tabs, Filters, Search, Music
     this.bindTabEvents();
@@ -3037,23 +3033,6 @@ class UnifiedStudyApp {
     const minutes = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${minutes}:${secs.toString().padStart(2, '0')}`;
-  }
-
-  async clearLocalStorageCache() {
-    const ok = await this.confirmDialog(
-      'Reset Local Study Cache',
-      'This clears only the browser local cache for Study App (your database-synced workspaces stay intact unless deleted separately). Continue?',
-      'Reset Cache',
-      'btn-danger'
-    );
-    if (!ok) return;
-
-    // Safely remove ONLY Study App keys (preserve PrepDashboard theme/sidebar keys!)
-    localStorage.removeItem('unifiedStudyApp_autosave');
-    localStorage.removeItem('studyApp_activeWorkspaceId');
-    localStorage.removeItem('studyApp_legacyMigrated');
-    this.hideInstructionsModal();
-    this.showToast('Local Study cache cleared');
   }
 }
 

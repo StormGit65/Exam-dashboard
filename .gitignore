@@ -4,6 +4,9 @@ node_modules/
 # Multer / user uploads directory
 uploads/
 
+# Study App local workspace JSON exports
+study-workspaces/
+
 # Local env files (⚠ .env.example is NOT ignored — it's the template)
 .env
 .env.local
