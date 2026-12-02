@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kaizen — Study App</title>
+  <link rel="icon" type="image/svg+xml" href="/img/icon.svg">
+  <link rel="stylesheet" href="/css/study.css?v=4">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <header class="header">
+      <div class="header-left">
+        <img src="/img/icon.svg" alt="Kaizen" class="brand-mark">
+        <div class="brand-meta">
+          <div class="logo">
+            <span class="logo-title">Kaizen Study</span>
+          </div>
+          <div class="tagline-row">
+            <span class="tagline">Video, Docs, Music &amp; Timestamped Notes</span>
+            <span class="sync-indicator" id="studySyncIndicator" title="Workspace storage status">
+              <span class="sync-dot" id="studySyncDot"></span>
+              <span id="studySyncText">Connecting...</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <nav class="header-nav" aria-label="Primary Navigation">
+          <a href="/" class="header-nav-link" title="Go to Goals Dashboard">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+            </svg>
+            <span>Goals Dashboard</span>
+          </a>
+          <a href="/desk" class="header-nav-link" title="Open My Desk">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+            <span>My Desk</span>
+          </a>
+        </nav>
+
+        <button id="instructionsBtn" class="btn btn-theme" title="Shortcuts &amp; Guide">
+          <i class="fas fa-question-circle"></i>
+        </button>
+        <button id="themeToggle" class="btn btn-theme" title="Toggle Light/Dark Theme">
+          <i class="fas fa-sun"></i>
+        </button>
+
+        <div class="controls">
+          <button id="fullscreenVideoBtn" class="btn btn-accent" disabled>
+            <i class="fas fa-expand"></i> Video
+          </button>
+          <button id="fullscreenDocsBtn" class="btn btn-accent">
+            <i class="fas fa-expand"></i> Docs
+          </button>
+          <button id="fullscreenAllBtn" class="btn btn-primary">
+            <i class="fas fa-expand-arrows-alt"></i> Study Mode
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content" id="mainContent">
+      <!-- Video Section -->
+      <section class="video-section">
+        <div class="video-controls">
+          <input type="text" id="videoUrl" placeholder="Paste YouTube or video file URL..." class="url-input">
+          <button id="loadVideoBtn" class="btn btn-primary">Load Video</button>
+          <button id="openExternalBtn" class="btn btn-secondary" disabled title="Open at current timestamp">
+            <i class="fas fa-external-link-alt"></i> Open External
+          </button>
+        </div>
+
+        <div class="video-container">
+          <div id="videoPlayer" class="video-placeholder">
+            <i class="fas fa-play-circle"></i>
+            <div class="video-placeholder-text">
+              <p>Ready for Focused Study</p>
+              <small>Paste a YouTube link or video URL above, or pick a saved lecture from Workspace.</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="video-info" id="videoInfo" style="display: none;">
+          <h3 id="videoTitle" class="video-title">Video Title</h3>
+          <div class="video-meta">
+            <label class="input-label">Folders</label>
+            <div id="folderCheckboxes" class="folder-checkboxes"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="resize-handle" id="resizeHandle"></div>
+
+      <!-- Documents, Notes, Workspace & Music Section -->
+      <section class="documents-section" id="documentsSection">
+        <div class="documents-header">
+          <div class="section-tabs">
+            <button class="tab-btn active" data-tab="documents">
+              <i class="fas fa-file-pdf"></i> Documents
+            </button>
+            <button class="tab-btn" data-tab="notes">
+              <i class="fas fa-sticky-note"></i> Notes
+            </button>
+            <button class="tab-btn" data-tab="workspace">
+              <i class="fas fa-folder"></i> Workspace
+            </button>
+            <button class="tab-btn" data-tab="music">
+              <i class="fas fa-music"></i> Music
+            </button>
+          </div>
+          <span class="doc-count">0/3</span>
+        </div>
+
+        <!-- Documents Tab -->
+        <div class="tab-content active" id="documentsTab">
+          <div class="add-document-controls">
+            <input type="file" id="fileInput" class="file-input" accept=".pdf,.doc,.docx,.txt" style="display: none;">
+            <input type="text" id="docUrl" class="url-input" placeholder="Paste PDF or document URL...">
+            <button id="addFileBtn" class="btn btn-primary">
+              <i class="fas fa-file"></i> Browse Files
+            </button>
+            <button id="addUrlBtn" class="btn btn-secondary">
+              <i class="fas fa-link"></i> Add URL
+            </button>
+          </div>
+          <div class="documents-grid" id="documentsGrid"></div>
+        </div>
+
+        <!-- Notes Tab -->
+        <div class="tab-content" id="notesTab">
+          <div class="notes-header">
+            <div class="notes-search">
+              <input type="text" id="notesSearch" class="url-input" placeholder="Search notes by content or tag...">
+            </div>
+            <div class="note-filters" id="noteFilters">
+              <button class="filter-btn active" data-filter="all">All</button>
+              <button class="filter-btn" data-filter="question">Questions</button>
+              <button class="filter-btn" data-filter="important">Important</button>
+              <button class="filter-btn" data-filter="example">Examples</button>
+              <button class="filter-btn" data-filter="high">High Priority</button>
+            </div>
+            <div class="notes-controls">
+              <button class="btn btn-primary btn-sm" onclick="app.showNoteModal()">
+                <i class="fas fa-plus"></i> Add Note at Current Time
+              </button>
+              <button class="btn btn-success btn-sm" onclick="app.defaultSaveWorkspace()" title="Save workspace to study-workspaces/ and sync to Atlas">
+                <i class="fas fa-cloud-upload-alt"></i> Save &amp; Sync
+              </button>
+              <button class="btn btn-secondary btn-sm" onclick="app.saveVideoNotes()">
+                <i class="fas fa-download"></i> Export Video Notes
+              </button>
+              <button class="btn btn-danger btn-sm" onclick="app.clearNotes()">
+                <i class="fas fa-trash"></i> Clear Notes
+              </button>
+              <button class="btn btn-accent btn-sm" onclick="app.scrollToNearestNote()">
+                <i class="fas fa-crosshairs"></i> Find Current
+              </button>
+            </div>
+          </div>
+          <div class="notes-container">
+            <div id="notesList" class="notes-list"></div>
+            <div id="emptyState" class="empty-state">
+              <i class="fas fa-sticky-note"></i>
+              <p>No Notes Yet</p>
+              <small>Press <strong>S</strong> or click "Add Note at Current Time" while watching a lecture.</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Workspace Tab -->
+        <div class="tab-content" id="workspaceTab">
+          <div class="workspace-selector-row">
+            <select id="workspaceSelect" class="workspace-select" title="Switch saved workspace"></select>
+            <button id="renameWorkspaceBtn" class="btn btn-secondary btn-sm" title="Rename current workspace">
+              <i class="fas fa-pen"></i>
+            </button>
+            <button id="deleteWorkspaceBtn" class="btn btn-danger btn-sm" title="Delete current workspace">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+          <div class="workspace-controls">
+            <button id="defaultSaveBtn" class="btn btn-primary btn-sm" title="Save to study-workspaces/ in PrepDashboard and sync to Atlas">
+              <i class="fas fa-cloud-upload-alt"></i> Save &amp; Sync
+            </button>
+            <button id="defaultLoadBtn" class="btn btn-accent btn-sm" title="Load workspace from study-workspaces/ or Atlas">
+              <i class="fas fa-folder-open"></i> Load Saved
+            </button>
+            <button id="createWorkspaceBtn" class="btn btn-secondary btn-sm">
+              <i class="fas fa-plus"></i> New
+            </button>
+            <button id="openWorkspaceBtn" class="btn btn-secondary btn-sm" title="Import an external .json file">
+              <i class="fas fa-file-import"></i> Import JSON
+            </button>
+            <button id="saveWorkspaceBtn" class="btn btn-secondary btn-sm" title="Save &amp; Export options">
+              <i class="fas fa-save"></i> Export
+            </button>
+          </div>
+          <div class="workspace-info">
+            <span class="current-workspace" id="currentWorkspace">No workspace loaded</span>
+            <button id="createFolderBtn" class="btn btn-sm btn-secondary">
+              <i class="fas fa-plus"></i> New Folder
+            </button>
+          </div>
+          <div class="video-search">
+            <input type="text" id="videoSearch" class="url-input" placeholder="Search saved videos...">
+          </div>
+          <div id="videoLibrary" class="video-library"></div>
+        </div>
+
+        <!-- Music Tab -->
+        <div class="tab-content" id="musicTab">
+          <div class="music-controls">
+            <input type="file" id="musicFileInput" accept=".mp3,.wav,.ogg,.m4a,.flac,.aac" multiple style="display: none;">
+            <button id="addMusicBtn" class="btn btn-primary btn-sm">
+              <i class="fas fa-plus"></i> Add Music
+            </button>
+            <button id="loadEvidiotMusicBtn" class="btn btn-secondary btn-sm">
+              <i class="fas fa-headphones"></i> Load Study Music
+            </button>
+            <input type="text" id="musicUrlInput" class="url-input" placeholder="Paste direct MP3 / audio URL...">
+            <button id="addMusicUrlBtn" class="btn btn-accent btn-sm">
+              <i class="fas fa-link"></i> Add URL
+            </button>
+          </div>
+
+          <div class="music-player">
+            <div class="current-track">
+              <div class="track-info">
+                <div class="track-title">No track selected</div>
+                <div class="track-artist">Load study music or add local audio files</div>
+              </div>
+            </div>
+            <div class="player-controls">
+              <button id="prevBtn" class="control-btn" disabled>
+                <i class="fas fa-step-backward"></i>
+              </button>
+              <button id="playPauseBtn" class="control-btn play-btn" disabled>
+                <i class="fas fa-play"></i>
+              </button>
+              <button id="nextBtn" class="control-btn" disabled>
+                <i class="fas fa-step-forward"></i>
+              </button>
+            </div>
+            <div class="progress-container">
+              <div class="time-display">
+                <span id="currentTime">0:00</span>
+                <input type="range" id="progressBar" class="progress-slider" min="0" max="100" value="0" disabled>
+                <span id="totalTime">0:00</span>
+              </div>
+            </div>
+            <div class="volume-container">
+              <div class="loop-dropdown" id="loopDropdown">
+                <button class="loop-dropdown-btn" id="loopDropdownBtn" disabled>
+                  <span class="loop-current">Loop Off</span>
+                  <i class="fas fa-chevron-down"></i>
+                </button>
+                <div class="loop-dropdown-menu" id="loopDropdownMenu">
+                  <div class="loop-option active" data-mode="off">Loop Off</div>
+                  <div class="loop-option" data-mode="song">Loop Song</div>
+                  <div class="loop-option" data-mode="playlist">Loop Playlist</div>
+                </div>
+              </div>
+              <i class="fas fa-volume-up"></i>
+              <input type="range" id="volumeSlider" class="volume-slider" min="0" max="100" value="50">
+            </div>
+          </div>
+
+          <div class="playlist">
+            <div class="playlist-header">
+              <h4>Playlist</h4>
+              <button id="clearPlaylistBtn" class="btn btn-danger btn-sm">
+                <i class="fas fa-trash"></i> Clear
+              </button>
+            </div>
+            <div id="playlistContainer" class="playlist-container">
+              <div class="empty-playlist">
+                <i class="fas fa-music"></i>
+                <p>Playlist Empty</p>
+                <small>Add local audio files or load built-in study ambience tracks.</small>
+              </div>
+            </div>
+          </div>
+          <audio id="audioPlayer" preload="metadata"></audio>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-content">
+        <p class="copyright">
+          <i class="fas fa-graduation-cap"></i>
+          <span>Kaizen Study · Timestamped Video Notes &amp; Workspace Sync</span>
+        </p>
+        <p class="privacy-notice">
+          <i class="fas fa-shield-alt"></i>
+          <span>Workspaces &amp; notes persist in Kaizen DB and remain exportable as standard JSON</span>
+        </p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Create Workspace Modal -->
+  <div id="workspaceModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Create New Workspace</h3>
+        <button id="closeWorkspaceModal" class="close-btn">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="workspaceName" class="input-label">Workspace Name</label>
+          <input type="text" id="workspaceName" class="form-input" placeholder="e.g. Physics Mechanics, DSA Prep">
+        </div>
+        <div class="form-group">
+          <label for="initialFolders" class="input-label">Initial Folders (comma separated)</label>
+          <input type="text" id="initialFolders" class="form-input" placeholder="Physics, Chemistry, Mathematics">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelWorkspace" class="btn btn-secondary">Cancel</button>
+        <button id="createWorkspace" class="btn btn-primary">Create Workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Workspace Modal -->
+  <div id="renameWorkspaceModal" class="modal">
+    <div class="modal-content" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3>Rename Workspace</h3>
+        <button id="closeRenameWorkspaceModal" class="close-btn">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="renameWorkspaceInput" class="input-label">Workspace Name</label>
+          <input type="text" id="renameWorkspaceInput" class="form-input" placeholder="Enter new name...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelRenameWorkspace" class="btn btn-secondary">Cancel</button>
+        <button id="confirmRenameWorkspace" class="btn btn-primary">Save Name</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Folder Modal -->
+  <div id="folderModal" class="modal">
+    <div class="modal-content" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3>Create New Folder</h3>
+        <button id="closeFolderModal" class="close-btn">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="folderName" class="input-label">Folder Name</label>
+          <input type="text" id="folderName" class="form-input" placeholder="e.g. Thermodynamics">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelFolder" class="btn btn-secondary">Cancel</button>
+        <button id="createFolder" class="btn btn-primary">Create Folder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Note Modal -->
+  <div id="noteModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add Note</h3>
+        <button id="closeModal" class="close-btn">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="noteTimestamp" class="input-label">Timestamp</label>
+          <input type="text" id="noteTimestamp" class="form-input" readonly>
+        </div>
+        <div class="form-group">
+          <label for="noteContent" class="input-label">Note Content</label>
+          <textarea id="noteContent" class="form-textarea" placeholder="Write your timestamped note..." rows="4"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="input-label">Tag</label>
+            <select id="noteTag" class="form-input">
+              <option value="general">General</option>
+              <option value="question">Question</option>
+              <option value="example">Example</option>
+              <option value="important">Important</option>
+              <option value="definition">Definition</option>
+              <option value="formula">Formula</option>
+              <option value="todo">To-Do</option>
+              <option value="custom">Custom Tag</option>
+            </select>
+            <input type="text" id="customTag" class="form-input" placeholder="Enter custom tag" style="display: none; margin-top: 8px;">
+          </div>
+          <div class="form-group">
+            <label class="input-label">Priority</label>
+            <select id="notePriority" class="form-input">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="input-label">Highlight Color</label>
+          <div class="color-options">
+            <div class="color-option selected" data-color="none" title="No highlight"></div>
+            <div class="color-option" data-color="yellow" title="Yellow highlight"></div>
+            <div class="color-option" data-color="green" title="Green highlight"></div>
+            <div class="color-option" data-color="blue" title="Blue highlight"></div>
+            <div class="color-option" data-color="red" title="Red highlight"></div>
+            <div class="color-option" data-color="purple" title="Purple highlight"></div>
+            <div class="color-option" data-color="orange" title="Orange highlight"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelNote" class="btn btn-secondary">Cancel</button>
+        <button id="saveNote" class="btn btn-primary">Save Note</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Options Modal -->
+  <div id="saveOptionsModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Save Workspace</h3>
+        <button id="closeSaveOptionsModal" class="close-btn" onclick="app.hideSaveOptionsModal()">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="save-option save-option-primary" onclick="app.saveFromModalDefault()">
+          <div class="save-option-icon">
+            <i class="fas fa-cloud-upload-alt"></i>
+          </div>
+          <div class="save-option-content">
+            <h4>Default Save (PrepDashboard &amp; Atlas Sync)</h4>
+            <p id="defaultSavePathText">Saves to study-workspaces/ directory and syncs to MongoDB Atlas</p>
+          </div>
+        </div>
+        <div class="save-option" onclick="app.saveToOriginalPath()">
+          <div class="save-option-icon">
+            <i class="fas fa-save"></i>
+          </div>
+          <div class="save-option-content">
+            <h4>Save to Original External File</h4>
+            <p id="originalPathText">Overwrite the opened local .json file if available</p>
+          </div>
+        </div>
+        <div class="save-option" onclick="app.saveToNewLocation()">
+          <div class="save-option-icon">
+            <i class="fas fa-folder"></i>
+          </div>
+          <div class="save-option-content">
+            <h4>Save as New JSON File</h4>
+            <p>Download or pick a custom location to export workspace JSON</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Default Load Modal (PrepDashboard study-workspaces/ + Atlas Sync) -->
+  <div id="defaultLoadModal" class="modal">
+    <div class="modal-content" style="max-width: 620px;">
+      <div class="modal-header">
+        <h3><i class="fas fa-folder-open"></i> Load Workspace</h3>
+        <div class="modal-header-actions">
+          <button id="syncAtlasNowBtn" class="btn btn-accent btn-sm" onclick="app.syncWithAtlasNow()">
+            <i class="fas fa-sync-alt"></i> Sync with Atlas
+          </button>
+          <button id="closeDefaultLoadModal" class="close-btn" onclick="app.hideDefaultLoadModal()">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="default-load-meta" id="defaultLoadMeta">
+          <span>Directory: <code>study-workspaces/</code></span>
+          <span id="defaultLoadAtlasBadge" class="sync-indicator"><span class="sync-dot"></span>Checking sync...</span>
+        </div>
+        <div id="defaultFilesList" class="default-files-list">
+          <div class="empty-library">Loading saved workspaces...</div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <button class="btn btn-secondary btn-sm" onclick="app.hideDefaultLoadModal(); app.openWorkspace();">
+          <i class="fas fa-file-import"></i> Import External JSON...
+        </button>
+        <button class="btn btn-secondary" onclick="app.hideDefaultLoadModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Instructions Modal -->
+  <div id="instructionsModal" class="modal">
+    <div class="modal-content instructions-modal">
+      <div class="modal-header">
+        <h3><i class="fas fa-graduation-cap"></i> Kaizen Study Guide &amp; Shortcuts</h3>
+        <div class="modal-header-actions">
+          <button id="clearCacheBtn" class="btn btn-danger btn-sm">
+            <i class="fas fa-trash-alt"></i> Reset Local Cache
+          </button>
+          <button id="closeInstructionsModal" class="close-btn">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body instructions-body">
+        <div class="instructions-section">
+          <h4><i class="fas fa-keyboard"></i> Keyboard Shortcuts</h4>
+          <div class="shortcuts-grid">
+            <div class="shortcut-item">
+              <kbd>S</kbd>
+              <span>Quick note creation at current video timestamp</span>
+            </div>
+            <div class="shortcut-item">
+              <kbd>Enter</kbd>
+              <span>Load video / audio URL from input fields</span>
+            </div>
+            <div class="shortcut-item">
+              <kbd>Escape</kbd>
+              <span>Close any open modal</span>
+            </div>
+            <div class="shortcut-item">
+              <kbd>Ctrl/Cmd + S</kbd>
+              <span>Open workspace JSON export options</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="instructions-section">
+          <h4><i class="fas fa-play-circle"></i> Video &amp; Notes Workflow</h4>
+          <ul class="feature-list">
+            <li><strong>YouTube &amp; Direct Video:</strong> Supports watch, live, shorts, youtu.be, and direct MP4/WebM files.</li>
+            <li><strong>Timestamp Seeking:</strong> Click any note timestamp badge to jump straight to that moment.</li>
+            <li><strong>Auto-Pause &amp; Resume:</strong> Playback pauses while writing a note and resumes when done.</li>
+            <li><strong>Tags, Priority &amp; Colors:</strong> Organize notes with 8 tags, priority dots, and 7 highlight colors.</li>
+          </ul>
+        </div>
+
+        <div class="instructions-section">
+          <h4><i class="fas fa-database"></i> Storage &amp; Sync</h4>
+          <ul class="feature-list">
+            <li><strong>Default Save &amp; Load:</strong> Workspaces save automatically as standard <code>.json</code> files inside PrepDashboard's <code>study-workspaces/</code> folder and sync to MongoDB + Atlas.</li>
+            <li><strong>Instant Atlas Sync:</strong> Use <em>Default Save &amp; Sync</em> or <em>Sync with Atlas</em> inside Default Load to push/pull workspace changes immediately across devices.</li>
+            <li><strong>Standard JSON Compatible:</strong> Import external <code>STUDY-APP</code> workspace or video-notes <code>.json</code> files via <em>Import JSON</em> and export anytime.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal">
+    <div class="modal-content" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle">Confirm Action</h3>
+        <button id="closeConfirmModal" class="close-btn">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage" style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; white-space: pre-line;"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="confirmCancelBtn" class="btn btn-secondary">Cancel</button>
+        <button id="confirmOkBtn" class="btn btn-primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden File Input -->
+  <input type="file" id="workspaceFileInput" accept=".json" style="display: none;">
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script src="/js/youtube-extractor.js?v=1"></script>
+  <script src="/js/study.js?v=3"></script>
+</body>
+</html>
