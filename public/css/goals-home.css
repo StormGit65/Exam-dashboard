@@ -1,0 +1,1028 @@
+/* ─── Kaizen Goals Dashboard: Vintage 35mm Open Film Roll & Monochrome Cinema ─── */
+:root {
+  --accent: #e6dfd0;
+  --accent-hover: #f5f0e5;
+  --accent-text: #0b0b0c;
+  --accent-dim: rgba(230, 223, 208, 0.14);
+  --film-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --film-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+[data-theme="light"] {
+  --accent: #221d17;
+  --accent-hover: #0e0c09;
+  --accent-text: #f3efe4;
+  --accent-dim: rgba(34, 29, 23, 0.12);
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background-color: #070708 !important;
+  background-image: none !important;
+  position: relative;
+  font-family: var(--film-mono);
+}
+
+[data-theme="light"] body {
+  background-color: #dbd4c5 !important;
+  background-image: none !important;
+}
+
+#tunnelCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.tunnel-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 78% 66% at 50% 45%, transparent 28%, rgba(3, 3, 4, 0.86) 100%),
+    linear-gradient(to bottom, rgba(4, 4, 5, 0.64) 0%, transparent 18%, transparent 78%, rgba(4, 4, 5, 0.90) 100%);
+}
+
+[data-theme="light"] .tunnel-vignette {
+  background:
+    radial-gradient(ellipse 78% 66% at 50% 45%, transparent 34%, rgba(168, 159, 142, 0.72) 100%),
+    linear-gradient(to bottom, rgba(215, 208, 193, 0.48) 0%, transparent 20%, transparent 80%, rgba(186, 178, 162, 0.76) 100%);
+}
+
+/* ─── Vintage Cinema Header ─── */
+.tunnel-shell {
+  position: relative;
+  z-index: 2;
+  height: 100dvh;
+  max-height: 100vh;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 86px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.tunnel-header {
+  max-width: 1260px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.tunnel-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: #ede8dc;
+  padding: 6px 14px 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(235, 230, 218, 0.14);
+  background: rgba(14, 14, 16, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.tunnel-logo:hover {
+  background: rgba(24, 24, 27, 0.85);
+  border-color: rgba(235, 230, 218, 0.30);
+}
+
+[data-theme="light"] .tunnel-logo {
+  color: #1a1611;
+  background: rgba(246, 242, 232, 0.82);
+  border-color: rgba(30, 24, 16, 0.18);
+}
+
+.tunnel-logo img {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  filter: grayscale(1) contrast(1.22) brightness(1.04);
+  border: 1px solid rgba(235, 230, 218, 0.28);
+}
+
+.tunnel-brand {
+  font-family: var(--film-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.tunnel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tunnel-header-actions .theme-toggle {
+  font-family: var(--film-mono);
+  border-radius: 8px;
+  padding: 8px 15px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(16, 16, 18, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(235, 230, 218, 0.22);
+  color: #dcd6c8;
+  transition: all 0.18s ease;
+}
+
+.tunnel-header-actions .theme-toggle:hover {
+  color: #f7f3ea;
+  border-color: rgba(235, 230, 218, 0.48);
+  background: rgba(32, 32, 35, 0.88);
+}
+
+[data-theme="light"] .tunnel-header-actions .theme-toggle {
+  background: rgba(246, 242, 232, 0.88);
+  border-color: rgba(30, 24, 16, 0.22);
+  color: #2b241b;
+}
+
+[data-theme="light"] .tunnel-header-actions .theme-toggle:hover {
+  background: rgba(255, 252, 245, 0.96);
+  border-color: rgba(30, 24, 16, 0.45);
+}
+
+.tunnel-add-btn {
+  font-family: var(--film-mono);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  background: #e6dfd0;
+  color: #0b0b0c;
+  border: 1px solid #f5f0e5;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.tunnel-add-btn:hover {
+  background: #f6f2e8;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(230, 223, 208, 0.22);
+}
+
+[data-theme="light"] .tunnel-add-btn {
+  background: #1e1a15;
+  color: #f3efe4;
+  border-color: #1e1a15;
+}
+
+[data-theme="light"] .tunnel-add-btn:hover {
+  background: #0d0b08;
+  box-shadow: 0 8px 22px rgba(30, 24, 16, 0.24);
+}
+
+/* ─── Right Nav Rail & Left Archive Rail (Vintage Monochrome) ─── */
+.forest-rail {
+  position: fixed;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 54px;
+  background: rgba(14, 14, 16, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(235, 230, 218, 0.14);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 7px;
+  gap: 8px;
+  z-index: 1000;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
+  overflow: hidden;
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+[data-theme="light"] .forest-rail {
+  background: rgba(246, 242, 232, 0.90);
+  border-color: rgba(30, 24, 16, 0.18);
+}
+
+.forest-rail:hover {
+  width: 210px;
+  border-color: rgba(235, 230, 218, 0.28);
+}
+
+.rail-item-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 6px;
+}
+
+.rail-icon {
+  width: 100%;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  color: rgba(226, 221, 208, 0.72);
+  text-decoration: none;
+  transition: background 0.18s ease, color 0.18s ease;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0 10px;
+  gap: 14px;
+  white-space: nowrap;
+  font-family: var(--film-mono);
+}
+
+[data-theme="light"] .rail-icon {
+  color: rgba(36, 30, 22, 0.78);
+}
+
+.rail-icon svg { flex-shrink: 0; }
+.rail-icon:hover { color: var(--accent); background: var(--accent-dim); }
+.rail-text { opacity: 0; font-size: 0.78rem; font-weight: 600; transition: opacity 0.18s; pointer-events: none; }
+.forest-rail:hover .rail-text { opacity: 1; transition-delay: 0.08s; }
+
+.archive-rail {
+  position: fixed;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 54px;
+  height: 54px;
+  background: rgba(14, 14, 16, 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(235, 230, 218, 0.14);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 15px 8px;
+  gap: 16px;
+  z-index: 1000;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
+  overflow: hidden;
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="light"] .archive-rail {
+  background: rgba(246, 242, 232, 0.92);
+  border-color: rgba(30, 24, 16, 0.18);
+}
+
+.archive-rail:hover {
+  width: 340px;
+  height: 76vh;
+  overflow-y: auto;
+  border-color: rgba(235, 230, 218, 0.30);
+}
+
+.archive-rail::-webkit-scrollbar { width: 6px; }
+.archive-rail::-webkit-scrollbar-track { background: transparent; }
+.archive-rail::-webkit-scrollbar-thumb { background: rgba(235, 230, 218, 0.24); border-radius: 4px; }
+
+.archive-rail-icon {
+  width: 100%;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  color: #e6dfd0;
+  padding: 0 7px;
+  gap: 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.archive-rail-icon svg { flex-shrink: 0; color: var(--accent); }
+.archive-rail-title {
+  opacity: 0;
+  transition: opacity 0.2s;
+  font-family: var(--film-serif) !important;
+  letter-spacing: 0.02em;
+}
+.archive-rail:hover .archive-rail-title { opacity: 1; transition-delay: 0.1s; }
+.archive-rail-content {
+  opacity: 0;
+  width: 304px;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.archive-rail:hover .archive-rail-content { opacity: 1; pointer-events: auto; transition-delay: 0.1s; }
+
+.archive-rail .archive-year-badge {
+  background: rgba(230, 223, 208, 0.10) !important;
+  border-color: rgba(230, 223, 208, 0.22) !important;
+  color: #e8e2d4 !important;
+  font-family: var(--film-mono);
+}
+
+[data-theme="light"] .archive-rail .archive-year-badge {
+  background: rgba(34, 29, 23, 0.10) !important;
+  border-color: rgba(34, 29, 23, 0.22) !important;
+  color: #1c1813 !important;
+}
+
+.archive-rail .archive-name-header {
+  font-family: var(--film-mono);
+  color: var(--text-secondary);
+}
+
+/* Archive Cards styled as 35mm Celluloid Film Roll Frames */
+.archive-rail .exam-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  padding: 4px 0 !important;
+}
+
+.archive-rail .exam-card {
+  position: relative !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 132px;
+  transform: none !important;
+  opacity: 1 !important;
+  padding: 23px 14px 23px !important;
+  border-radius: 8px !important;
+  border: 1.5px solid rgba(228, 224, 214, 0.22) !important;
+  border-left: 1.5px solid rgba(228, 224, 214, 0.22) !important;
+  background: linear-gradient(175deg, rgba(24, 24, 26, 0.96), rgba(11, 11, 13, 0.98)) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55) !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 8px;
+}
+
+[data-theme="light"] .archive-rail .exam-card {
+  background: linear-gradient(175deg, rgba(246, 242, 232, 0.98), rgba(231, 225, 211, 0.98)) !important;
+  border-color: rgba(35, 30, 22, 0.25) !important;
+  box-shadow: 0 8px 20px rgba(24, 20, 14, 0.16) !important;
+}
+
+.archive-rail .exam-card:hover {
+  transform: translateY(-1px) !important;
+  border-color: rgba(236, 232, 222, 0.48) !important;
+}
+
+.archive-rail .exam-card .exam-name {
+  font-family: var(--film-serif) !important;
+  font-size: 1.08rem !important;
+  font-weight: 700 !important;
+  margin-bottom: 2px !important;
+}
+
+.archive-rail .exam-card .film-card-sprockets {
+  display: block !important;
+  height: 14px;
+  background-size: 22px 7px;
+}
+
+.archive-rail .exam-card .exam-card-actions {
+  position: static !important;
+  opacity: 0.72;
+}
+
+.archive-rail .exam-card:hover .exam-card-actions {
+  opacity: 1;
+}
+
+/* ─── Open Horizontal 35mm Film Roll Stage ─── */
+.tunnel-stage-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.film-stage-frame {
+  position: relative;
+  width: 100%;
+  max-width: 1280px;
+  height: 244px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Horizontal scrollable viewport (clean open film cards) */
+.film-strip-scroller {
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  display: flex;
+  align-items: center;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}
+
+.film-strip-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+/* Horizontal flex row holding all film-roll cards */
+.exam-grid.film-strip-ribbon {
+  position: relative;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 22px;
+  width: max-content !important;
+  min-width: 100%;
+  max-width: none !important;
+  padding: 10px 0 !important;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.film-strip-spacer {
+  flex: 0 0 auto;
+  height: 1px;
+  pointer-events: none;
+}
+
+@keyframes cardDiveIntoWorkspace {
+  0% { transform: scale(var(--frame-scale, 1)); opacity: 1; }
+  100% { transform: scale(1.16); opacity: 0; }
+}
+
+/* ─── Individual Film-Wool Frame Cards inside the Open Horizontal Film Roll ─── */
+.film-strip-ribbon .exam-card {
+  --frame-scale: 0.92;
+  --frame-opacity: 0.72;
+  position: relative !important;
+  flex: 0 0 368px;
+  width: 368px;
+  height: 214px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(230, 226, 216, 0.22) !important;
+  border-left: 1.5px solid rgba(230, 226, 216, 0.22) !important;
+  background: linear-gradient(175deg, rgba(28, 28, 30, 0.96), rgba(13, 13, 15, 0.98)) !important;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  padding: 25px 20px 25px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  text-align: left;
+  cursor: default;
+  overflow: hidden;
+  transform: scale(var(--frame-scale));
+  opacity: var(--frame-opacity);
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
+  will-change: transform, opacity;
+}
+
+[data-theme="light"] .film-strip-ribbon .exam-card {
+  background: linear-gradient(175deg, rgba(248, 244, 235, 0.98), rgba(232, 226, 212, 0.98)) !important;
+  border-color: rgba(34, 29, 23, 0.24) !important;
+  box-shadow: 0 12px 28px rgba(24, 20, 14, 0.20);
+}
+
+/* Prevent styles.css translateY(-2px) hover jump */
+.film-strip-ribbon .exam-card:hover {
+  transform: scale(var(--frame-scale));
+  border-color: rgba(230, 226, 216, 0.22) !important;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.film-strip-ribbon .exam-card.is-front {
+  cursor: pointer;
+  border-color: rgba(245, 241, 232, 0.52) !important;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.85),
+    0 0 24px rgba(235, 230, 218, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.film-strip-ribbon .exam-card.is-front:hover {
+  border-color: #f3efe4 !important;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.88),
+    0 0 28px rgba(235, 230, 218, 0.18);
+}
+
+[data-theme="light"] .film-strip-ribbon .exam-card.is-front,
+[data-theme="light"] .film-strip-ribbon .exam-card.is-front:hover {
+  border-color: #1d1914 !important;
+}
+
+.film-strip-ribbon .exam-card.is-entering {
+  animation: cardDiveIntoWorkspace 0.24s ease forwards;
+}
+
+/* Each card carries its own clean 35mm film sprocket strip top & bottom */
+.film-strip-ribbon .film-card-sprockets {
+  display: block;
+}
+
+.film-card-sprockets {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 15px;
+  background-color: #08080a;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 7px,
+    rgba(235, 232, 224, 0.82) 7px 16px,
+    transparent 16px 25px
+  );
+  background-size: 25px 8px;
+  background-repeat: repeat-x;
+  background-position: 6px center;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.film-card-sprockets.top {
+  top: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.film-card-sprockets.bottom {
+  bottom: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="light"] .film-card-sprockets {
+  background-color: #211d17;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 7px,
+    rgba(244, 239, 228, 0.90) 7px 16px,
+    transparent 16px 25px
+  );
+}
+
+/* Subtle vintage marker tab on left edge of each frame */
+.film-strip-ribbon .exam-card::after,
+.archive-rail .exam-card::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: 0;
+  width: 3px;
+  bottom: 14px;
+  background: var(--exam-color, var(--accent));
+  opacity: 0.58;
+  filter: saturate(0.45);
+  pointer-events: none;
+}
+
+.exam-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.exam-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgba(235, 230, 218, 0.06);
+  border: 1px solid rgba(235, 230, 218, 0.16);
+  font-family: var(--film-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: rgba(232, 228, 218, 0.78);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+[data-theme="light"] .exam-status-chip {
+  background: rgba(30, 24, 16, 0.06);
+  border-color: rgba(30, 24, 16, 0.18);
+  color: rgba(30, 24, 16, 0.82);
+}
+
+.exam-color-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e6dfd0;
+  box-shadow: 0 0 6px rgba(230, 223, 208, 0.55);
+}
+
+[data-theme="light"] .exam-color-dot {
+  background: #231e17;
+  box-shadow: none;
+}
+
+.film-reel-tag {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--film-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: rgba(226, 222, 212, 0.76);
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px dashed rgba(235, 230, 218, 0.22);
+  background: rgba(0, 0, 0, 0.30);
+}
+
+[data-theme="light"] .film-reel-tag {
+  color: rgba(36, 30, 22, 0.80);
+  border-color: rgba(30, 24, 16, 0.22);
+  background: rgba(30, 24, 16, 0.05);
+}
+
+@keyframes filmSpoolSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.film-strip-ribbon .exam-card.is-front .film-wool-icon {
+  animation: filmSpoolSpinSlow 10s linear infinite;
+}
+
+.film-strip-ribbon .exam-card .exam-card-actions {
+  position: static !important;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.film-strip-ribbon .exam-card.is-front:hover .exam-card-actions {
+  opacity: 1;
+}
+
+.exam-card-body {
+  z-index: 2;
+  margin: 4px 0;
+}
+
+.film-strip-ribbon .exam-card .exam-name {
+  font-family: var(--film-serif);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.18;
+  color: #f2eee4;
+  margin: 0;
+}
+
+[data-theme="light"] .film-strip-ribbon .exam-card .exam-name {
+  color: #1a150f;
+}
+
+.exam-card-subtitle {
+  margin-top: 5px;
+  font-family: var(--film-mono);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.exam-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(235, 230, 218, 0.16);
+  z-index: 2;
+}
+
+[data-theme="light"] .exam-card-footer {
+  border-top-color: rgba(30, 24, 16, 0.16);
+}
+
+.exam-card-footer .exam-date {
+  font-family: var(--film-mono);
+  font-size: 0.70rem !important;
+  letter-spacing: 0.03em;
+}
+
+.exam-open-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-family: var(--film-mono);
+  font-size: 0.70rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(230, 223, 208, 0.12);
+  color: #f0ece0;
+  border: 1px solid rgba(230, 223, 208, 0.34);
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.film-strip-ribbon .exam-card.is-front:hover .exam-open-pill,
+.archive-rail .exam-card:hover .exam-open-pill {
+  background: #e6dfd0;
+  color: #0b0b0c;
+  border-color: #f5f0e5;
+}
+
+[data-theme="light"] .exam-open-pill {
+  background: rgba(30, 24, 16, 0.08);
+  color: #1d1812;
+  border-color: rgba(30, 24, 16, 0.28);
+}
+
+[data-theme="light"] .film-strip-ribbon .exam-card.is-front:hover .exam-open-pill,
+[data-theme="light"] .archive-rail .exam-card:hover .exam-open-pill {
+  background: #1d1812;
+  color: #f5f1e6;
+  border-color: #1d1812;
+}
+
+/* Empty state card inside open film strip */
+.film-strip-ribbon .add-exam-card {
+  position: relative;
+  flex: 0 0 368px;
+  width: 368px;
+  height: 214px;
+  margin: 0 auto;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(230, 226, 216, 0.28);
+  background: rgba(16, 16, 18, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.film-strip-ribbon .add-exam-card:hover {
+  border-color: #e6dfd0;
+  color: #f5f0e5;
+}
+
+/* ─── Bottom Aesthetic Horizontal Film Scrollbar ─── */
+.desk-bottom-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  z-index: 12;
+  width: 100%;
+  padding-top: 4px;
+}
+
+.film-replay-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(680px, 92vw);
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(18, 18, 20, 0.94), rgba(10, 10, 12, 0.96));
+  border: 1.5px solid rgba(230, 226, 216, 0.22);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  user-select: none;
+}
+
+[data-theme="light"] .film-replay-bar {
+  background: linear-gradient(180deg, rgba(40, 35, 28, 0.94), rgba(24, 21, 17, 0.97));
+  border-color: rgba(25, 20, 14, 0.36);
+  color: #f0ebe0;
+}
+
+.film-spool-housing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.film-replay-toggle {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(235, 230, 218, 0.22);
+  background: rgba(235, 230, 218, 0.08);
+  color: #ebe6d8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.film-replay-toggle:hover,
+.film-replay-toggle.playing {
+  background: #e6dfd0;
+  border-color: #f5f0e5;
+  color: #0b0b0c;
+}
+
+.film-spool-wheel {
+  width: 26px;
+  height: 26px;
+  color: rgba(226, 222, 212, 0.80);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+
+.film-scrollbar-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.film-scrollbar-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--film-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: rgba(230, 226, 216, 0.78);
+}
+
+.film-active-name {
+  font-weight: 700;
+  color: #f2eee4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.film-reel-counter {
+  font-weight: 600;
+  opacity: 0.8;
+  flex-shrink: 0;
+}
+
+.film-scrollbar-track {
+  position: relative;
+  height: 24px;
+  border-radius: 7px;
+  background: #070708;
+  border: 1px solid rgba(235, 230, 218, 0.20);
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+}
+
+.film-scrollbar-track.is-scrubbing {
+  border-color: rgba(245, 240, 229, 0.55);
+  box-shadow: inset 0 0 12px rgba(235, 230, 218, 0.10);
+}
+
+.film-scrollbar-sprockets {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 6px,
+    rgba(232, 228, 218, 0.14) 6px 12px,
+    transparent 12px 19px
+  );
+  background-size: 19px 6px;
+  background-repeat: repeat-x;
+  background-position: 0 center;
+  pointer-events: none;
+}
+
+.film-scrollbar-ticks {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  pointer-events: none;
+}
+
+.film-scrollbar-tick {
+  width: 2px;
+  height: 8px;
+  border-radius: 2px;
+  background: rgba(230, 226, 216, 0.26);
+  transition: height 0.18s ease, background 0.18s ease;
+}
+
+.film-scrollbar-tick.active {
+  height: 14px;
+  background: #f2eee4;
+}
+
+.film-scrollbar-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: 68px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #ede8dc, #c8c1b1);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform, width;
+}
+
+.film-thumb-grip {
+  width: 16px;
+  height: 8px;
+  border-left: 1.5px solid rgba(20, 18, 15, 0.55);
+  border-right: 1.5px solid rgba(20, 18, 15, 0.55);
+  position: relative;
+}
+
+.film-thumb-grip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  transform: translateX(-50%);
+  background: rgba(20, 18, 15, 0.55);
+}
+
+.desk-scroll-hint {
+  font-family: var(--film-mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: rgba(215, 210, 198, 0.56);
+}
+
+[data-theme="light"] .desk-scroll-hint {
+  color: rgba(45, 38, 28, 0.72);
+}
+
+@media (max-width: 900px) {
+  .tunnel-shell { padding: 12px 10px 12px; }
+  .forest-rail, .archive-rail { display: none; }
+  .film-stage-frame { height: 224px; }
+  .film-strip-ribbon .exam-card { flex: 0 0 80vw; width: 80vw; height: 204px; padding: 22px 16px; }
+  .film-spool-wheel { display: none; }
+}

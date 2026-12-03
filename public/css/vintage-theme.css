@@ -1,0 +1,260 @@
+/* ─── Kaizen Shared Vintage 35mm Monochrome Cinema Theme ─── */
+:root {
+  --film-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --film-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --bg-primary: #070708;
+  --bg-secondary: rgba(15, 15, 17, 0.94);
+  --bg-card: rgba(20, 20, 22, 0.92);
+  --bg-card-hover: rgba(28, 28, 31, 0.96);
+  --bg-accent: rgba(24, 24, 27, 0.90);
+  --bg-input: rgba(22, 22, 25, 0.92);
+  --bg-modal: rgba(15, 15, 17, 0.97);
+  --border: rgba(235, 230, 218, 0.14);
+  --border-light: rgba(235, 230, 218, 0.28);
+  --border-color: rgba(235, 230, 218, 0.14);
+  --glass-blur: blur(14px);
+  --glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+  --shadow: rgba(0, 0, 0, 0.55);
+  --shadow-hover: 0 14px 36px rgba(0, 0, 0, 0.65);
+
+  --text-primary: #f2eee4;
+  --text-secondary: #bdb7a8;
+  --text-muted: #7c776b;
+
+  --accent: #e6dfd0;
+  --accent-hover: #f5f0e5;
+  --accent-text: #0b0b0c;
+  --accent-dim: rgba(230, 223, 208, 0.14);
+
+  --success: #d4cdc0;
+  --success-dim: rgba(212, 205, 192, 0.14);
+  --danger: #e06c65;
+  --danger-dim: rgba(224, 108, 101, 0.14);
+  --warning: #d9b978;
+  --warning-dim: rgba(217, 185, 120, 0.14);
+  --info: #a9b8c7;
+  --info-dim: rgba(169, 184, 199, 0.14);
+
+  --pill-bg: rgba(235, 230, 218, 0.05);
+  --pill-bg-hover: rgba(235, 230, 218, 0.12);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 8px;
+}
+
+[data-theme="light"] {
+  --bg-primary: #dbd4c5;
+  --bg-secondary: #e6dfd0;
+  --bg-card: #f2ede2;
+  --bg-card-hover: #f8f4eb;
+  --bg-accent: #eee8da;
+  --bg-input: #f7f3ea;
+  --bg-modal: #ebe5d7;
+  --border: rgba(34, 29, 23, 0.15);
+  --border-light: rgba(34, 29, 23, 0.30);
+  --border-color: rgba(34, 29, 23, 0.16);
+  --glass-shadow: 0 10px 28px rgba(30, 24, 16, 0.12);
+  --shadow: rgba(30, 24, 16, 0.12);
+  --shadow-hover: 0 12px 28px rgba(30, 24, 16, 0.18);
+
+  --text-primary: #1a150f;
+  --text-secondary: #4e4538;
+  --text-muted: #7d7362;
+
+  --accent: #221d17;
+  --accent-hover: #0e0c09;
+  --accent-text: #f3efe4;
+  --accent-dim: rgba(34, 29, 23, 0.10);
+
+  --success: #383229;
+  --success-dim: rgba(56, 50, 41, 0.12);
+  --danger: #b91c1c;
+  --danger-dim: rgba(185, 28, 28, 0.12);
+  --warning: #92611b;
+  --warning-dim: rgba(146, 97, 27, 0.12);
+  --info: #3f4f5f;
+  --info-dim: rgba(63, 79, 95, 0.12);
+
+  --pill-bg: rgba(34, 29, 23, 0.05);
+  --pill-bg-hover: rgba(34, 29, 23, 0.11);
+}
+
+body {
+  font-family: var(--film-mono) !important;
+  background-color: var(--bg-primary) !important;
+  background-image:
+    radial-gradient(ellipse 75% 60% at 50% 16%, rgba(235, 230, 218, 0.055) 0%, transparent 65%),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.52) 100%) !important;
+  color: var(--text-primary);
+}
+
+[data-theme="light"] body {
+  background-color: var(--bg-primary) !important;
+  background-image:
+    radial-gradient(ellipse 75% 60% at 50% 16%, rgba(255, 252, 244, 0.35) 0%, transparent 65%),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(120, 108, 88, 0.14) 100%) !important;
+}
+
+/* Vintage Serif Headings & Display Numbers */
+h1,
+h2,
+.logo-title,
+.gate-title,
+.app-name,
+.main-header h1,
+.card-title,
+.modal h2,
+.desk-modal-header h2,
+.stat-card .stat-value {
+  font-family: var(--film-serif) !important;
+  letter-spacing: 0.01em;
+}
+
+/* Monochrome Brand Logos */
+.brand-mark,
+.sidebar-header img {
+  filter: grayscale(1) contrast(1.22) brightness(1.04);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+}
+
+/* Archival Framing on Headers, Sidebars, Gate, and Workspace Cards */
+.header,
+.gate-box,
+.vault-workspace,
+.video-section,
+.docs-section,
+.sidebar,
+.card,
+.stat-card,
+.modal,
+.desk-modal {
+  border-color: var(--border) !important;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="light"] .header,
+[data-theme="light"] .gate-box,
+[data-theme="light"] .vault-workspace,
+[data-theme="light"] .video-section,
+[data-theme="light"] .docs-section,
+[data-theme="light"] .sidebar,
+[data-theme="light"] .card,
+[data-theme="light"] .stat-card,
+[data-theme="light"] .modal,
+[data-theme="light"] .desk-modal {
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* Unified Vintage Cinema Buttons & Nav Pills */
+.btn,
+.header-nav-link,
+.dp-btn {
+  font-family: var(--film-mono);
+  border-radius: var(--radius-sm);
+}
+
+.btn-primary {
+  background: var(--accent) !important;
+  color: var(--accent-text) !important;
+  border: 1px solid var(--border-light) !important;
+  font-weight: 700;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover) !important;
+  color: var(--accent-text) !important;
+}
+
+.btn-accent {
+  background: var(--accent-dim) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-light) !important;
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: var(--accent) !important;
+  color: var(--accent-text) !important;
+}
+
+.btn-back-dark {
+  background: var(--pill-bg) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-light) !important;
+}
+
+.btn-back-dark:hover:not(:disabled) {
+  background: var(--pill-bg-hover) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--accent) !important;
+}
+
+.gate-container {
+  background-color: var(--bg-primary) !important;
+  background-image:
+    radial-gradient(ellipse 70% 55% at 50% 45%, rgba(235, 230, 218, 0.06) 0%, transparent 65%),
+    radial-gradient(ellipse at 50% 50%, transparent 50%, rgba(0, 0, 0, 0.65) 100%) !important;
+}
+
+[data-theme="light"] .gate-container {
+  background-image:
+    radial-gradient(ellipse 70% 55% at 50% 45%, rgba(255, 252, 245, 0.4) 0%, transparent 65%),
+    radial-gradient(ellipse at 50% 50%, transparent 50%, rgba(120, 108, 88, 0.16) 100%) !important;
+}
+
+/* Sidebar Active & Hover States (Dashboard) */
+.sidebar .nav-item.active {
+  background: var(--accent-dim) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-light) !important;
+}
+
+.sidebar .nav-item.active svg {
+  color: var(--accent) !important;
+}
+
+/* Study App & Vault Active States */
+.music-track.active,
+.doc-item.active,
+.vault-tab.active,
+.playlist-tab.active {
+  border-color: var(--border-light) !important;
+  background: var(--accent-dim) !important;
+}
+
+.vault-tab.active {
+  color: var(--accent-text) !important;
+  background: var(--accent) !important;
+}
+
+/* Subtle Celluloid Top Trim on Main Header */
+.header {
+  position: relative;
+  overflow: hidden;
+}
+
+.header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 10px,
+    rgba(235, 230, 218, 0.22) 10px 18px,
+    transparent 18px 28px
+  );
+  pointer-events: none;
+}
+
+[data-theme="light"] .header::before {
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 10px,
+    rgba(34, 29, 23, 0.18) 10px 18px,
+    transparent 18px 28px
+  );
+}

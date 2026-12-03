@@ -1287,7 +1287,143 @@ async function decryptField(base64Str, key) {
   return new TextDecoder().decode(decrypted);
 }
 
-const VAULT_SENSITIVE_FIELDS = ['password', 'shortPassword', 'shortestPassword', 'email', 'appName', 'userQuote', 'preferredNumbers', 'preferredSymbols', 'extraFull', 'extraShort', 'extraShortest'];
+const VAULT_SENSITIVE_FIELDS = ['password', 'shortPassword', 'shortestPassword', 'email', 'appName', 'url', 'notes', 'userQuote', 'preferredNumbers', 'preferredSymbols', 'extraFull', 'extraShort', 'extraShortest'];
+
+function csvEscapeCell(val) {
+  const str = val === null || val === undefined ? '' : String(val);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function parseCsvRows(text) {
+  const cleanText = String(text || '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (cleanText[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      if (cleanText[i + 1] === '\n') i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  if (rows.length < 2) return [];
+
+  const headers = rows[0].map(h => String(h || '').trim().toLowerCase().replace(/[\s_-]+/g, ''));
+  const records = [];
+  for (let r = 1; r < rows.length; r++) {
+    const cols = rows[r];
+    if (!cols || cols.every(c => !String(c || '').trim())) continue;
+    const obj = {};
+    headers.forEach((h, idx) => {
+      if (h) obj[h] = cols[idx] !== undefined ? String(cols[idx]).trim() : '';
+    });
+    records.push({
+      appName: obj.appname || obj.name || obj.title || obj.service || '',
+      url: obj.url || obj.website || obj.loginuri || '',
+      email: obj.email || obj.username || obj.loginusername || obj.user || '',
+      password: obj.password || obj.loginpassword || obj.pass || '',
+      accountType: obj.accounttype || obj.type || '',
+      shortPassword: obj.shortpassword || '',
+      shortestPassword: obj.shortestpassword || '',
+      notes: obj.notes || obj.note || ''
+    });
+  }
+  return records;
+}
+
+function normalizeImportedVaultEntry(raw) {
+  const entry = { ...raw };
+  if (entry.id !== undefined) {
+    entry.originalId = entry.id;
+    delete entry.id;
+  }
+  delete entry._id;
+
+  if (!entry.email) entry.email = raw.username || raw.login_username || raw.user || '';
+  if (!entry.appName) entry.appName = raw.name || raw.title || raw.service || '';
+  if (!entry.url) entry.url = raw.website || raw.login_uri || '';
+  if (!entry.notes && raw.note) entry.notes = raw.note;
+
+  if (!entry.accountType) {
+    entry.accountType = entry.appName ? 'app' : 'email';
+  }
+  entry.accountType = ['email', 'app', 'custom'].includes(String(entry.accountType).toLowerCase())
+    ? String(entry.accountType).toLowerCase()
+    : 'custom';
+
+  for (const field of VAULT_SENSITIVE_FIELDS) {
+    if (entry[field] !== undefined && entry[field] !== null) {
+      entry[field] = String(entry[field]);
+    }
+  }
+  return entry;
+}
+
+function buildVaultMatchKey(entry) {
+  const type = String(entry.accountType || 'email').trim().toLowerCase();
+  const email = String(entry.email || '').trim().toLowerCase();
+  const app = String(entry.appName || '').trim().toLowerCase();
+  return `${type}::${email}::${app}`;
+}
+
+function looksEncryptedBase64(val) {
+  if (!val || typeof val !== 'string' || val.length < 36) return false;
+  return /^[A-Za-z0-9+/]+={0,2}$/.test(val) && val.length % 4 === 0;
+}
+
+async function tryDecryptFieldsWithKeys(entry, candidateKeys) {
+  const activeFields = VAULT_SENSITIVE_FIELDS.filter(f => entry[f]);
+  if (activeFields.length === 0) return { decrypted: true, entry };
+
+  for (const key of candidateKeys) {
+    if (!key) continue;
+    try {
+      const clone = { ...entry };
+      for (const field of activeFields) {
+        clone[field] = await decryptField(clone[field], key);
+      }
+      return { decrypted: true, entry: clone };
+    } catch {
+      // Try next key
+    }
+  }
+  return { decrypted: false, entry };
+}
 
 app.get('/vault', (req, res) => res.sendFile(path.join(__dirname, 'public', 'vault.html')));
 
@@ -1357,83 +1493,220 @@ app.delete('/api/vault/passwords/:id', requireVaultKey, async (req, res) => {
 
 app.get('/api/vault/export', requireVaultKey, async (req, res) => {
   try {
+    const format = String(req.query.format || 'json').toLowerCase();
     const passwords = await db.collection('vault').find({ deleted: { $ne: true } }).toArray();
+    const dateStamp = new Date().toISOString().split('T')[0];
+
+    if (format === 'encrypted') {
+      const sanitized = passwords.map(({ _id, ...rest }) => ({ ...rest }));
+      res.setHeader('Content-Disposition', `attachment; filename="kaizen-vault-encrypted-${dateStamp}.json"`);
+      return res.json({
+        version: '2.1',
+        format: 'kaizen-vault-encrypted',
+        encrypted: true,
+        exportedAt: new Date(),
+        count: sanitized.length,
+        passwords: sanitized
+      });
+    }
+
     const key = await getVaultKey(process.env.VAULT_MASTER_KEY);
     for (let p of passwords) {
       for (let field of VAULT_SENSITIVE_FIELDS) {
         if (p[field]) p[field] = await decryptField(p[field], key);
       }
     }
-    res.json({ passwords, version: '2.0', exportedAt: new Date() });
+
+    if (format === 'csv') {
+      const header = ['name', 'url', 'username', 'password', 'accountType', 'shortPassword', 'shortestPassword', 'notes'];
+      const lines = [header.join(',')];
+      for (const p of passwords) {
+        lines.push([
+          p.appName || (p.accountType === 'email' ? p.email : ''),
+          p.url || '',
+          p.email || '',
+          p.password || '',
+          p.accountType || 'email',
+          p.shortPassword || '',
+          p.shortestPassword || '',
+          p.notes || ''
+        ].map(csvEscapeCell).join(','));
+      }
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="kaizen-vault-${dateStamp}.csv"`);
+      return res.send(lines.join('\r\n'));
+    }
+
+    const sanitized = passwords.map(({ _id, ...rest }) => ({ ...rest }));
+    res.setHeader('Content-Disposition', `attachment; filename="kaizen-vault-${dateStamp}.json"`);
+    res.json({
+      version: '2.1',
+      format: 'kaizen-vault-plain',
+      encrypted: false,
+      exportedAt: new Date(),
+      count: sanitized.length,
+      passwords: sanitized
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Import old StormPASS JSON
+// Import passwords (supports Kaizen Encrypted/Plain JSON, StormPASS JSON, generic JSON arrays, and Chrome/Bitwarden CSV)
 app.post('/api/vault/import', upload.single('file'), async (req, res) => {
   try {
-    const { oldMasterPassword, newMasterPassword } = req.body;
-    if (newMasterPassword !== process.env.VAULT_MASTER_KEY) {
+    const authKey = req.headers['x-vault-key'] || req.body?.newMasterPassword;
+    if (!authKey || authKey !== process.env.VAULT_MASTER_KEY) {
       return res.status(401).json({ error: 'Unauthorized: Invalid master key' });
     }
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
+    const oldMasterPassword = String(req.body?.oldMasterPassword || '');
+    const duplicateMode = req.body?.duplicateMode === 'update' ? 'update' : 'skip';
     const fileData = fs.readFileSync(req.file.path, 'utf8');
-    const oldVault = JSON.parse(fileData);
-    
-    if (!oldVault.passwords || !Array.isArray(oldVault.passwords)) {
-      return res.status(400).json({ error: 'Invalid vault format' });
+    const ext = path.extname(req.file.originalname || '').toLowerCase();
+
+    let rawEntries = [];
+    let isExplicitPlain = false;
+    let isExplicitEncrypted = false;
+
+    if (ext === '.csv') {
+      isExplicitPlain = true;
+      rawEntries = parseCsvRows(fileData);
+      if (rawEntries.length === 0) {
+        return res.status(400).json({ error: 'CSV file is empty or missing valid columns' });
+      }
+    } else {
+      let parsed;
+      try {
+        parsed = JSON.parse(fileData);
+      } catch {
+        return res.status(400).json({ error: 'Invalid JSON file format' });
+      }
+
+      if (Array.isArray(parsed)) {
+        rawEntries = parsed;
+      } else if (parsed && Array.isArray(parsed.passwords)) {
+        rawEntries = parsed.passwords;
+        if (parsed.encrypted === true) isExplicitEncrypted = true;
+        else if (parsed.encrypted === false || parsed.version === '2.0') isExplicitPlain = true;
+      } else if (parsed && Array.isArray(parsed.items)) {
+        // Bitwarden JSON export compatibility
+        isExplicitPlain = true;
+        rawEntries = parsed.items
+          .filter(it => it.login)
+          .map(it => ({
+            appName: it.name || '',
+            email: it.login.username || '',
+            password: it.login.password || '',
+            url: it.login.uris?.[0]?.uri || '',
+            notes: it.notes || '',
+            accountType: it.name ? 'app' : 'email'
+          }));
+      } else {
+        return res.status(400).json({ error: 'Unsupported JSON structure (expected { passwords: [...] } or an array)' });
+      }
     }
 
-    const oldKey = await getVaultKey(oldMasterPassword);
     const newKey = await getVaultKey(process.env.VAULT_MASTER_KEY);
-    
-    // Fetch and decrypt existing to check duplicates
+    const oldKey = oldMasterPassword ? await getVaultKey(oldMasterPassword) : null;
+
+    // Fetch and decrypt existing records to check duplicates accurately
     const existingRaw = await db.collection('vault').find({ deleted: { $ne: true } }).toArray();
-    const existingDecrypted = [];
-    for (let p of existingRaw) {
-      let dec = { ...p };
-      for (let field of VAULT_SENSITIVE_FIELDS) {
-        if (dec[field]) dec[field] = await decryptField(dec[field], newKey);
+    const existingByMatchKey = new Map();
+    const existingByOriginalId = new Map();
+    for (const p of existingRaw) {
+      const dec = { ...p };
+      for (const field of VAULT_SENSITIVE_FIELDS) {
+        if (dec[field]) {
+          try { dec[field] = await decryptField(dec[field], newKey); } catch {}
+        }
       }
-      existingDecrypted.push(dec);
+      if (dec.originalId !== undefined && dec.originalId !== null) {
+        existingByOriginalId.set(String(dec.originalId), dec);
+      }
+      existingByMatchKey.set(buildVaultMatchKey(dec), dec);
     }
 
     let importedCount = 0;
-    
-    for (let oldEntry of oldVault.passwords) {
-      let entry = { ...oldEntry, originalId: oldEntry.id };
-      delete entry.id;
-      
-      try {
-        for (let field of VAULT_SENSITIVE_FIELDS) {
-          if (entry[field]) entry[field] = await decryptField(entry[field], oldKey);
+    let updatedCount = 0;
+    let skippedCount = 0;
+
+    for (const rawEntry of rawEntries) {
+      let entry = normalizeImportedVaultEntry(rawEntry);
+
+      const looksEncrypted =
+        isExplicitEncrypted ||
+        (!isExplicitPlain && (
+          looksEncryptedBase64(entry.password) ||
+          looksEncryptedBase64(entry.email) ||
+          looksEncryptedBase64(entry.appName)
+        ));
+
+      if (looksEncrypted) {
+        const candidateKeys = oldKey ? [oldKey, newKey] : [newKey];
+        const resDec = await tryDecryptFieldsWithKeys(entry, candidateKeys);
+        if (!resDec.decrypted) {
+          return res.status(400).json({
+            needsOldKey: true,
+            error: oldMasterPassword
+              ? 'Decryption failed. Check the Backup Master Password.'
+              : 'This backup is encrypted. Enter its Backup Master Password to decrypt and import.'
+          });
         }
-      } catch (e) {
-        return res.status(400).json({ error: 'Decryption failed. Incorrect old master password?' });
+        entry = resDec.entry;
       }
 
-      // Check duplicates by ID or by matching primary fields
-      const isDuplicate = existingDecrypted.some(e => 
-        e.originalId === entry.originalId || 
-        (e.accountType === entry.accountType && e.email === entry.email && e.appName === entry.appName)
-      );
-      if (isDuplicate) continue;
-
-      for (let field of VAULT_SENSITIVE_FIELDS) {
-        if (entry[field]) entry[field] = await encryptField(entry[field], newKey);
+      if (!entry.email && !entry.appName && !entry.password) {
+        skippedCount++;
+        continue;
       }
-      
-      entry.createdAt = new Date(entry.createdAt || Date.now());
-      entry.updatedAt = new Date();
-      entry.deleted = false;
-      
-      await db.collection('vault').insertOne(entry);
-      importedCount++;
+
+      const matchKey = buildVaultMatchKey(entry);
+      const matchedExisting =
+        (entry.originalId !== undefined && entry.originalId !== null && existingByOriginalId.get(String(entry.originalId))) ||
+        existingByMatchKey.get(matchKey);
+
+      if (matchedExisting && duplicateMode === 'skip') {
+        skippedCount++;
+        continue;
+      }
+
+      const docToStore = { ...entry };
+      for (const field of VAULT_SENSITIVE_FIELDS) {
+        if (docToStore[field]) docToStore[field] = await encryptField(docToStore[field], newKey);
+      }
+
+      if (matchedExisting && duplicateMode === 'update') {
+        docToStore.updatedAt = new Date();
+        await db.collection('vault').updateOne({ _id: matchedExisting._id }, { $set: docToStore });
+        updatedCount++;
+      } else {
+        docToStore.createdAt = new Date(entry.createdAt || Date.now());
+        docToStore.updatedAt = new Date();
+        docToStore.deleted = false;
+        const inserted = await db.collection('vault').insertOne(docToStore);
+        const trackingRecord = { ...entry, _id: inserted.insertedId };
+        existingByMatchKey.set(matchKey, trackingRecord);
+        if (entry.originalId !== undefined && entry.originalId !== null) {
+          existingByOriginalId.set(String(entry.originalId), trackingRecord);
+        }
+        importedCount++;
+      }
     }
-    
-    fs.unlinkSync(req.file.path);
-    res.json({ success: true, importedCount });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+
+    res.json({
+      success: true,
+      importedCount,
+      updatedCount,
+      skippedCount,
+      totalProcessed: rawEntries.length
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (req.file?.path && fs.existsSync(req.file.path)) {
+      try { fs.unlinkSync(req.file.path); } catch {}
+    }
+  }
 });
 
 // ─── SYNC API ROUTES ────────────────────────────────────────

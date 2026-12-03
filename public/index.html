@@ -6,373 +6,111 @@
   <meta name="description" content="Kaizen — Track your goals, tasks, and journals">
   <title>Kaizen — Select Your Goal</title>
   <link rel="icon" type="image/svg+xml" href="/img/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css?v=22">
+  <link rel="stylesheet" href="/css/vintage-theme.css?v=1">
+  <link rel="stylesheet" href="/css/goals-home.css?v=5">
 </head>
 <body>
-  <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" style="position:fixed;top:20px;right:24px;z-index:999;">
-    <span id="themeIcon">Dark</span>
-  </button>
-
-  <style>
-    /* ─── Deep Forest Theme (Toned Down) ─── */
-    body {
-      background-color: var(--bg-primary);
-      background-image: 
-        radial-gradient(circle at 10% 20%, rgba(46,204,113,0.03) 0%, transparent 30%),
-        radial-gradient(circle at 90% 80%, rgba(46,204,113,0.02) 0%, transparent 30%) !important;
-    }
-
-    [data-theme="light"] body {
-      background-image: 
-        radial-gradient(circle at 10% 20%, rgba(46,204,113,0.04) 0%, transparent 30%),
-        radial-gradient(circle at 90% 80%, rgba(46,204,113,0.03) 0%, transparent 30%) !important;
-    }
-
-    /* ─── Expandable Sidebar Rail (Right Side) ─── */
-    .forest-rail {
-      position: fixed;
-      right: 20px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 64px;
-      background: var(--bg-modal);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      padding: 20px 10px;
-      gap: 20px;
-      z-index: 1000;
-      box-shadow: var(--glass-shadow);
-      overflow: hidden;
-      transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-
-    .forest-rail:hover {
-      width: 220px;
-    }
-
-    /* ─── Expandable Archive Rail (Left Side) ─── */
-    .archive-rail {
-      position: fixed;
-      left: 20px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 64px;
-      height: 64px;
-      background: var(--bg-modal);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      padding: 20px 10px;
-      gap: 20px;
-      z-index: 1000;
-      box-shadow: var(--glass-shadow);
-      overflow-x: hidden;
-      overflow-y: hidden;
-      transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), height 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-
-    .archive-rail:hover {
-      width: 320px;
-      height: 80vh;
-      overflow-y: auto;
-    }
-
-    .archive-rail::-webkit-scrollbar {
-      width: 6px;
-    }
-    .archive-rail::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    .archive-rail::-webkit-scrollbar-thumb {
-      background: var(--border-light);
-      border-radius: 4px;
-    }
-    .archive-rail::-webkit-scrollbar-thumb:hover {
-      background: var(--text-muted);
-    }
-
-    .archive-rail-icon {
-      width: 100%;
-      height: 24px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      color: var(--text-secondary);
-      padding: 0 10px;
-      gap: 16px;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .archive-rail-icon svg {
-      flex-shrink: 0;
-      color: var(--accent);
-    }
-
-    .archive-rail-title {
-      opacity: 0;
-      transition: opacity 0.2s;
-    }
-
-    .archive-rail:hover .archive-rail-title {
-      opacity: 1;
-      transition-delay: 0.15s;
-    }
-
-    .archive-rail-content {
-      opacity: 0;
-      width: 280px;
-      pointer-events: none;
-      transition: opacity 0.2s;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .archive-rail:hover .archive-rail-content {
-      opacity: 1;
-      pointer-events: auto;
-      transition-delay: 0.15s;
-    }
-
-    /* Override archive grid styles inside the left rail */
-    .archive-rail .exam-grid {
-      display: flex !important;
-      flex-direction: column !important;
-      gap: 10px !important;
-      padding: 0 !important;
-    }
-    
-    .archive-rail .exam-card {
-      min-height: 0 !important;
-      height: auto !important;
-      padding: 14px !important;
-      border-bottom: 2px solid var(--exam-color, var(--border)) !important;
-      grid-column: auto !important;
-      grid-row: auto !important;
-    }
-
-    .archive-rail .exam-card .exam-name {
-      font-size: 1.1rem !important;
-      margin-bottom: 4px !important;
-    }
-
-    .archive-rail .archive-year-badge {
-      background: transparent !important;
-      border: 1px solid var(--border) !important;
-      color: var(--text-primary) !important;
-    }
-
-    .rail-item-wrapper {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      gap: 16px;
-    }
-
-    .rail-icon {
-      width: 100%;
-      height: 40px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      color: var(--text-secondary);
-      text-decoration: none;
-      transition: all 0.3s;
-      cursor: pointer;
-      background: transparent;
-      border: none;
-      padding: 0 10px;
-      gap: 16px;
-      white-space: nowrap;
-    }
-
-    .rail-icon svg {
-      flex-shrink: 0;
-    }
-
-    .rail-icon:hover {
-      color: var(--accent);
-      background: var(--accent-dim);
-    }
-
-    .rail-text {
-      opacity: 0;
-      font-size: 0.95rem;
-      font-weight: 500;
-      transition: opacity 0.2s;
-      pointer-events: none;
-    }
-
-    .forest-rail:hover .rail-text {
-      opacity: 1;
-      transition-delay: 0.15s;
-    }
-
-    /* ─── Uniform Goal Cards Layout ─── */
-    .exam-page {
-      padding-right: 100px; /* Space for the right rail */
-      padding-left: 100px;  /* Space for the left archive rail */
-      padding-top: 40px;
-      max-width: 1200px;
-      margin: 0 auto;
-    }
-
-    .exam-header {
-      text-align: center;
-      margin-bottom: 40px;
-      padding: 0 10px;
-    }
-    
-    .exam-header h1 {
-      font-size: 2.8rem;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      margin-bottom: 4px;
-    }
-
-    /* ─── Bento Gallery Layout ─── */
-    .exam-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      grid-auto-rows: 140px;
-      grid-auto-flow: dense;
-      gap: 20px;
-      padding: 10px;
-    }
-
-    .exam-card {
-      border-radius: 20px;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      box-shadow: var(--glass-shadow);
-      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, background-color 0.25s ease;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      padding: 24px;
-      position: relative;
-      overflow: hidden;
-      border-left: 5px solid var(--exam-color, var(--border));
-    }
-
-    /* Gallery/Bento uneven spans */
-    .exam-card:nth-child(6n + 1) { grid-column: span 2; grid-row: span 1; }
-    .exam-card:nth-child(6n + 2) { grid-column: span 1; grid-row: span 2; }
-    .exam-card:nth-child(6n + 3) { grid-column: span 1; grid-row: span 1; }
-    .exam-card:nth-child(6n + 4) { grid-column: span 1; grid-row: span 1; }
-    .exam-card:nth-child(6n + 5) { grid-column: span 2; grid-row: span 2; }
-    .exam-card:nth-child(6n + 6) { grid-column: span 1; grid-row: span 1; }
-
-    .exam-card:hover {
-      transform: translateY(-3px);
-      box-shadow: var(--shadow-hover);
-      border-color: var(--exam-color, var(--accent));
-      background: var(--bg-card-hover);
-    }
-
-    .exam-card::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background: radial-gradient(circle at center, color-mix(in srgb, var(--exam-color, var(--accent)) 15%, transparent), transparent 70%);
-      opacity: 0;
-      transition: opacity 0.4s;
-      pointer-events: none;
-    }
-
-    .exam-card:hover::before {
-      opacity: 1;
-    }
-
-    .exam-card .exam-name {
-      font-size: 1.4rem;
-      font-weight: 700;
-      margin-bottom: 8px;
-      z-index: 2;
-    }
-
-    .exam-card .exam-date {
-      font-size: 0.8rem;
-      opacity: 0.8;
-      z-index: 2;
-    }
-
-    /* At smaller screens, reset layout */
-    @media (max-width: 900px) {
-      .exam-card { grid-column: span 1 !important; grid-row: span 1 !important; }
-      .exam-grid { grid-auto-rows: minmax(140px, auto); }
-      .exam-page { padding-right: 20px; padding-left: 20px; }
-      .forest-rail { display: none; }
-    }
-
-    .add-exam-card {
-      border-radius: 20px;
-      border: 2px dashed var(--border);
-      background: transparent;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      gap: 12px;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      grid-column: span 1 !important;
-      grid-row: span 1 !important;
-    }
-
-    .add-exam-card:hover {
-      background: var(--accent-dim);
-      border-color: var(--accent);
-      color: var(--text-primary);
-    }
-  </style>
+  <canvas id="tunnelCanvas" aria-hidden="true"></canvas>
+  <div class="tunnel-vignette" aria-hidden="true"></div>
 
   <div class="forest-rail">
-    <div style="display:flex; align-items:center; gap:16px; padding: 0 10px; margin-bottom: 12px; width: 100%;">
-      <img src="/img/icon.svg" alt="Kaizen" style="width:24px; height:24px; border-radius: 8px; flex-shrink: 0;">
-      <span class="rail-text" style="font-weight: 800; font-size: 1.2rem; color: var(--text-primary);">Kaizen</span>
-    </div>
-    
     <div class="rail-item-wrapper">
       <a href="/sync" class="rail-icon" title="Sync Manager">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
         <span class="rail-text">Sync Manager</span>
       </a>
       <a href="/vault" class="rail-icon" title="Password Vault">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
         <span class="rail-text">Password Vault</span>
       </a>
       <a href="/study" class="rail-icon" title="Study App">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         <span class="rail-text">Study App</span>
       </a>
       <button onclick="openMyDesk()" class="rail-icon" title="My Desk">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
         <span class="rail-text">My Desk</span>
       </button>
     </div>
   </div>
 
-  <div class="exam-page">
-    <div class="exam-header">
-      <h1>Goals Dashboard</h1>
-      <p style="color: var(--text-secondary); font-size: 1.1rem; margin-top: 8px;">Select a goal to start tracking your journey</p>
-    </div>
-    <div class="exam-grid" id="examGrid"></div>
+  <div class="tunnel-shell">
+    <header class="tunnel-header">
+      <a href="/" class="tunnel-logo">
+        <img src="/img/icon.svg" alt="Kaizen">
+        <span class="tunnel-brand">Kaizen</span>
+      </a>
+
+      <div class="tunnel-header-actions">
+        <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()">
+          <span id="themeIcon">Light Mode</span>
+        </button>
+        <button class="tunnel-add-btn" onclick="openModal()">+ Add Goal</button>
+      </div>
+    </header>
+
+    <main class="tunnel-stage-wrap">
+      <div class="film-stage-frame">
+        <div class="film-strip-scroller" id="filmStripScroller">
+          <div class="exam-grid film-strip-ribbon" id="examGrid"></div>
+        </div>
+      </div>
+
+      <div class="desk-bottom-bar">
+        <div class="film-replay-bar" id="filmReplayBar" aria-label="Film Roll Horizontal Scrollbar">
+          <div class="film-spool-housing film-spool-left">
+            <button type="button" class="film-replay-toggle" id="filmReplayToggle" onclick="toggleFilmAutoReplay()" title="Auto-Replay Film Roll" aria-label="Toggle auto-replay">
+              <svg class="replay-icon-play" viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <svg class="replay-icon-pause" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="display:none;"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </button>
+            <div class="film-spool-wheel" id="filmSpoolLeft" aria-hidden="true">
+              <svg viewBox="0 0 36 36" width="24" height="24">
+                <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                <circle cx="18" cy="18" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                <circle cx="18" cy="18" r="1.8" fill="currentColor"/>
+                <line x1="18" y1="3" x2="18" y2="13" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="18" y1="23" x2="18" y2="33" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="3" y1="18" x2="13" y2="18" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="23" y1="18" x2="33" y2="18" stroke="currentColor" stroke-width="1.5"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="film-scrollbar-wrap">
+            <div class="film-scrollbar-meta">
+              <span class="film-active-name" id="filmActiveName">REEL 01</span>
+              <span class="film-reel-counter" id="filmReelCounter">01 / 01</span>
+            </div>
+            <div class="film-scrollbar-track" id="filmScrollbarTrack">
+              <div class="film-scrollbar-sprockets" id="filmScrollbarSprockets"></div>
+              <div class="film-scrollbar-ticks" id="filmScrollbarTicks"></div>
+              <div class="film-scrollbar-thumb" id="filmScrollbarThumb">
+                <span class="film-thumb-grip"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="film-spool-housing film-spool-right">
+            <div class="film-spool-wheel" id="filmSpoolRight" aria-hidden="true">
+              <svg viewBox="0 0 36 36" width="24" height="24">
+                <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                <circle cx="18" cy="18" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                <circle cx="18" cy="18" r="1.8" fill="currentColor"/>
+                <line x1="18" y1="3" x2="18" y2="13" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="18" y1="23" x2="18" y2="33" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="3" y1="18" x2="13" y2="18" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="23" y1="18" x2="33" y2="18" stroke="currentColor" stroke-width="1.5"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="desk-scroll-hint">Drag scrollbar or scroll to glide film cards · Click centered reel to open</div>
+      </div>
+    </main>
 
     <div class="archive-rail" id="archivesContainer" style="display: none;">
     <div class="archive-rail-icon">
@@ -414,7 +152,7 @@
           </div>
         </div>
       </div>
-      <div class="form-group"><label>Accent Color</label><input type="color" id="examColor" value="#f5c518" style="height:40px;padding:4px;"></div>
+      <div class="form-group"><label>Accent Color</label><input type="color" id="examColor" value="#a78bfa" style="height:40px;padding:4px;"></div>
       <input type="hidden" id="examBaseName" value="">
       <div style="font-size:.78rem;color:var(--text-secondary);margin-top:4px;">You can add milestones (tracking metrics) after creating the goal.</div>
       <div class="form-actions">
@@ -648,6 +386,6 @@
 
   <script src="/js/desk.js?v=11"></script>
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
-  <script src="/js/examSelect.js?v=4"></script>
+  <script src="/js/examSelect.js?v=12"></script>
 </body>
 </html>

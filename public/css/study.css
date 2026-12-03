@@ -375,6 +375,18 @@ a.btn {
   border-color: transparent;
 }
 
+.btn-back-dark {
+  background: #991b1b;
+  color: #fff;
+  border: 1px solid #b91c1c;
+}
+
+.btn-back-dark:hover:not(:disabled) {
+  background: #b91c1c;
+  color: #fff;
+  border-color: #dc2626;
+}
+
 .btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
@@ -1037,13 +1049,13 @@ a.btn {
 
 .note-item[class*="highlight-"] .note-timestamp:hover {
   background: #080808;
-  color: #c4b5fd;
-  border-color: rgba(167, 139, 250, 0.65);
+  color: #f2eee4;
+  border-color: rgba(235, 230, 218, 0.55);
 }
 
 .note-item[class*="highlight-"] .note-tag.tag-custom {
   background: rgba(15, 15, 20, 0.88);
-  color: #e9d5ff;
+  color: #e6dfd0;
 }
 
 .note-item[class*="highlight-"] .note-action-btn.edit:hover {

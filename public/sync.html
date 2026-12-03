@@ -6,46 +6,82 @@
   <meta name="description" content="Kaizen — Database Sync Manager">
   <title>Kaizen — Sync Manager</title>
   <link rel="icon" type="image/svg+xml" href="/img/icon.svg">
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --dp-bg: #0a0a0a;
-      --dp-surface: #141414;
-      --dp-card: rgba(20, 20, 20, 0.9);
-      --dp-red: #c41e3a;
-      --dp-red-bright: #e8273b;
-      --dp-red-dim: rgba(196, 30, 58, 0.15);
-      --dp-red-glow: rgba(232, 39, 59, 0.3);
-      --dp-black: #1a1a1a;
-      --dp-dark-gray: #2a2a2a;
-      --dp-gray: #3a3a3a;
-      --dp-text: #e8e8e8;
-      --dp-text-dim: #888;
-      --dp-text-muted: #555;
-      --dp-white: #f0f0f0;
-      --dp-success: #2ecc71;
-      --dp-success-dim: rgba(46, 204, 113, 0.15);
-      --dp-warning: #f39c12;
-      --dp-warning-dim: rgba(243, 156, 18, 0.15);
-      --dp-danger: #e74c3c;
-      --dp-info: #58a6ff;
-      --dp-info-dim: rgba(88, 166, 255, 0.12);
-      --dp-border: rgba(255, 255, 255, 0.06);
-      --dp-border-red: rgba(196, 30, 58, 0.3);
-      --radius: 16px;
-      --radius-sm: 10px;
+      --film-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+      --film-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --dp-bg: #070708;
+      --dp-surface: #121214;
+      --dp-card: rgba(18, 18, 20, 0.94);
+      --dp-red: #e6dfd0;
+      --dp-red-bright: #f5f0e5;
+      --dp-red-dim: rgba(230, 223, 208, 0.14);
+      --dp-red-glow: rgba(230, 223, 208, 0.18);
+      --dp-black: #0f0f11;
+      --dp-dark-gray: #1d1d20;
+      --dp-gray: #2b2b2f;
+      --dp-text: #f2eee4;
+      --dp-text-dim: #bdb7a8;
+      --dp-text-muted: #7c776b;
+      --dp-white: #f5f0e5;
+      --dp-success: #d4cdc0;
+      --dp-success-dim: rgba(212, 205, 192, 0.14);
+      --dp-warning: #d9b978;
+      --dp-warning-dim: rgba(217, 185, 120, 0.14);
+      --dp-danger: #e06c65;
+      --dp-info: #a9b8c7;
+      --dp-info-dim: rgba(169, 184, 199, 0.14);
+      --dp-border: rgba(235, 230, 218, 0.15);
+      --dp-border-red: rgba(235, 230, 218, 0.32);
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    [data-theme="light"] {
+      --dp-bg: #dbd4c5;
+      --dp-surface: #e6dfd0;
+      --dp-card: rgba(242, 237, 226, 0.96);
+      --dp-red: #221d17;
+      --dp-red-bright: #0e0c09;
+      --dp-red-dim: rgba(34, 29, 23, 0.10);
+      --dp-red-glow: rgba(34, 29, 23, 0.18);
+      --dp-black: #ede7d9;
+      --dp-dark-gray: #e2dac9;
+      --dp-gray: #d4cbb8;
+      --dp-text: #1a150f;
+      --dp-text-dim: #4e4538;
+      --dp-text-muted: #7d7362;
+      --dp-white: #f3efe4;
+      --dp-success: #383229;
+      --dp-success-dim: rgba(56, 50, 41, 0.12);
+      --dp-warning: #92611b;
+      --dp-warning-dim: rgba(146, 97, 27, 0.12);
+      --dp-danger: #b91c1c;
+      --dp-info: #3f4f5f;
+      --dp-info-dim: rgba(63, 79, 95, 0.12);
+      --dp-border: rgba(34, 29, 23, 0.16);
+      --dp-border-red: rgba(34, 29, 23, 0.34);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: 'Outfit', sans-serif;
+      font-family: var(--film-mono);
       background: var(--dp-bg);
       color: var(--dp-text);
       min-height: 100vh;
       background-image:
-        radial-gradient(ellipse at 20% 0%, rgba(196, 30, 58, 0.08) 0%, transparent 50%),
-        radial-gradient(ellipse at 80% 100%, rgba(196, 30, 58, 0.05) 0%, transparent 50%);
+        radial-gradient(ellipse 75% 60% at 50% 16%, rgba(235, 230, 218, 0.055) 0%, transparent 65%),
+        radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.52) 100%);
+    }
+
+    [data-theme="light"] body {
+      background-image:
+        radial-gradient(ellipse 75% 60% at 50% 16%, rgba(255, 252, 244, 0.35) 0%, transparent 65%),
+        radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(120, 108, 88, 0.14) 100%);
     }
 
     .sync-page {
@@ -55,30 +91,32 @@
     }
 
     /* Header */
+    .sync-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
     .sync-header {
       text-align: center;
-      margin-bottom: 40px;
+      margin-bottom: 36px;
     }
     .sync-header h1 {
-      font-size: 2rem;
-      font-weight: 800;
-      background: linear-gradient(135deg, var(--dp-red-bright), #fff, var(--dp-red-bright));
-      background-size: 200% auto;
-      background-clip: text;
-      color: transparent;
-      animation: shimmer 3s ease-in-out infinite;
+      font-family: var(--film-serif);
+      font-size: 2.1rem;
+      font-weight: 700;
+      color: var(--dp-text);
+      letter-spacing: 0.02em;
     }
-    @keyframes shimmer {
-      0%, 100% { background-position: 0% center; }
-      50% { background-position: 200% center; }
-    }
-    .sync-header p { color: var(--dp-text-dim); font-size: 0.95rem; margin-top: 6px; }
+    .sync-header p { color: var(--dp-text-dim); font-size: 0.85rem; margin-top: 6px; }
     .back-link {
       display: inline-flex; align-items: center; gap: 6px;
-      color: var(--dp-text-dim); text-decoration: none; font-size: 0.85rem;
-      margin-bottom: 16px; transition: color 0.2s;
+      color: var(--dp-text-dim); text-decoration: none; font-size: 0.8rem;
+      padding: 6px 12px; border-radius: var(--radius-sm);
+      border: 1px solid var(--dp-border); background: var(--dp-card);
+      transition: all 0.2s;
     }
-    .back-link:hover { color: var(--dp-red-bright); }
+    .back-link:hover { color: var(--dp-text); border-color: var(--dp-border-red); }
 
     /* Mode Badge */
     .mode-badge-wrap { display: flex; justify-content: center; margin-bottom: 32px; }
@@ -137,10 +175,12 @@
     }
     .dp-btn:disabled { opacity: 0.4; cursor: not-allowed; }
     .dp-btn-primary {
-      background: linear-gradient(135deg, var(--dp-red), var(--dp-red-bright));
-      color: #fff; box-shadow: 0 4px 15px var(--dp-red-glow);
+      background: var(--dp-red);
+      color: var(--dp-bg);
+      border: 1px solid var(--dp-border-red);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
     }
-    .dp-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 20px var(--dp-red-glow); }
+    .dp-btn-primary:hover:not(:disabled) { transform: translateY(-1px); background: var(--dp-red-bright); }
     .dp-btn-secondary {
       background: var(--dp-dark-gray); color: var(--dp-text); border: 1px solid var(--dp-border);
     }
@@ -257,7 +297,10 @@
   </div>
 
   <div class="sync-page" id="syncPage">
-    <a href="/" class="back-link">← Back to Kaizen</a>
+    <div class="sync-topbar">
+      <a href="/" class="back-link">← Back to Kaizen</a>
+      <button class="dp-btn dp-btn-secondary" id="syncThemeBtn" onclick="toggleSyncTheme()" style="padding: 6px 12px; font-size: 0.76rem;">Light Mode</button>
+    </div>
 
     <div class="sync-header">
       <h1>⚡ Sync Manager</h1>
@@ -292,7 +335,7 @@
     <!-- Actions -->
     <div class="action-bar">
       <button class="dp-btn dp-btn-primary" id="pushBtn" onclick="manualPush()" disabled>☁️ Push to Atlas</button>
-      <button class="dp-btn dp-btn-primary" id="pullBtn" onclick="manualPull()" disabled style="background: linear-gradient(135deg, var(--dp-info), #3b82f6); box-shadow: 0 4px 15px var(--dp-info-dim);">⬇️ Pull from Atlas</button>
+      <button class="dp-btn dp-btn-secondary" id="pullBtn" onclick="manualPull()" disabled>⬇️ Pull from Atlas</button>
       <button class="dp-btn dp-btn-secondary" onclick="reconnect()">🔄 Reconnect</button>
       <button class="dp-btn dp-btn-secondary" onclick="loadAll()">⟳ Refresh</button>
     </div>
@@ -575,6 +618,21 @@
       t.className = `toast ${type} show`;
       setTimeout(() => { t.classList.remove('show'); }, 3000);
     }
+
+    function applySyncTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      const btn = document.getElementById('syncThemeBtn');
+      if (btn) btn.textContent = theme === 'dark' ? 'Light Mode' : 'Dark Mode';
+    }
+
+    function toggleSyncTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('examprep-theme', next);
+      applySyncTheme(next);
+    }
+
+    applySyncTheme(localStorage.getItem('examprep-theme') || 'dark');
 
     // Load on page open
     loadAll();
