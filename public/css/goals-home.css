@@ -35,9 +35,14 @@ body {
 
 #tunnelCanvas {
   position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
   z-index: 0;
   pointer-events: none;
 }
@@ -432,7 +437,8 @@ body {
 .film-stage-frame {
   position: relative;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1180px;
+  margin: 0 auto;
   height: 244px;
   flex-shrink: 0;
   display: flex;
@@ -442,14 +448,13 @@ body {
 
 /* Horizontal scrollable viewport (clean open film cards) */
 .film-strip-scroller {
+  display: block;
   width: 100%;
   height: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  display: flex;
-  align-items: center;
   mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
 }
@@ -469,14 +474,16 @@ body {
   width: max-content !important;
   min-width: 100%;
   max-width: none !important;
-  padding: 10px 0 !important;
+  height: 100%;
+  padding: 0 !important;
   background: transparent;
   border: none;
   box-shadow: none;
 }
 
 .film-strip-spacer {
-  flex: 0 0 auto;
+  flex-grow: 0;
+  flex-shrink: 0;
   height: 1px;
   pointer-events: none;
 }

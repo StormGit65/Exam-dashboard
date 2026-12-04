@@ -1756,6 +1756,8 @@ class UnifiedStudyApp {
         });
         container.appendChild(card);
       });
+      container.scrollTop = 0;
+      requestAnimationFrame(() => { container.scrollTop = 0; });
     } catch (err) {
       container.innerHTML = `<div class="empty-library" style="color:var(--danger);">${this.escapeHtml(err.message || 'Failed to read study-workspaces/')}</div>`;
     }

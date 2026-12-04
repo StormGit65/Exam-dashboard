@@ -75,11 +75,17 @@ function initTunnelCanvas() {
   let grainPattern = null;
 
   function resize() {
-    w = canvas.width = window.innerWidth;
-    h = canvas.height = window.innerHeight;
+    const cw = canvas.clientWidth || window.innerWidth;
+    const ch = canvas.clientHeight || window.innerHeight;
+    w = canvas.width = Math.max(1, Math.round(cw));
+    h = canvas.height = Math.max(1, Math.round(ch));
     grainPattern = ctx.createPattern(grainCanvas, 'repeat');
   }
   resize();
+  if (typeof ResizeObserver !== 'undefined') {
+    const canvasObs = new ResizeObserver(() => resize());
+    canvasObs.observe(canvas);
+  }
   window.addEventListener('resize', () => {
     resize();
     if (typeof updateRibbonSpacers === 'function') updateRibbonSpacers();
@@ -117,14 +123,19 @@ function initTunnelCanvas() {
   }
 
   function renderTunnelFrame(ts) {
+    const cw = canvas.clientWidth;
+    const ch = canvas.clientHeight;
+    if (cw && ch && (w !== Math.round(cw) || h !== Math.round(ch))) {
+      resize();
+    }
     ctx.clearRect(0, 0, w, h);
 
     tunnelTravelTarget += 0.0022;
     tunnelTravelCurrent += (tunnelTravelTarget - tunnelTravelCurrent) * 0.085;
 
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    const horizonY = h * 0.37;
-    const camH = 1.68;
+    const horizonY = h * 0.43;
+    const camH = 1.62;
     const fov = Math.min(w, h) * 0.56;
 
     // Subtle 18fps projector gate luminance breathing
@@ -427,18 +438,21 @@ function renderExams(exams) {
   if (pendingEmergeGoalId) {
     const idx = activeDeckExams.findIndex(e => String(e._id) === String(pendingEmergeGoalId));
     if (idx >= 0) activeDeckIndex = idx;
+    pendingEmergeGoalId = null;
   } else if (activeDeckIndex >= activeDeckExams.length) {
     activeDeckIndex = Math.max(0, activeDeckExams.length - 1);
   }
   prevDeckIndex = activeDeckIndex;
 
   if (activeExams.length === 0) {
+    grid.style.justifyContent = 'center';
     const addCard = document.createElement('div');
     addCard.className = 'add-exam-card';
     addCard.onclick = openModal;
     addCard.innerHTML = `<div style="font-size:1.5rem; color:var(--accent);">+</div><div style="font-weight: 700;">Add First Goal</div><div style="font-size:0.78rem; color:var(--text-muted);">It will emerge on a fresh 35mm film reel</div>`;
     grid.appendChild(addCard);
   } else {
+    grid.style.justifyContent = 'flex-start';
     const leadSpacer = document.createElement('div');
     leadSpacer.className = 'film-strip-spacer film-strip-spacer-lead';
     grid.appendChild(leadSpacer);
@@ -452,14 +466,16 @@ function renderExams(exams) {
     trailSpacer.className = 'film-strip-spacer film-strip-spacer-trail';
     grid.appendChild(trailSpacer);
 
-    updateRibbonSpacers();
-    scrollToCardIndex(activeDeckIndex, false);
-    updateFilmRollFocus();
-    requestAnimationFrame(() => {
+    const syncInitialCenter = () => {
       updateRibbonSpacers();
       scrollToCardIndex(activeDeckIndex, false);
       updateFilmRollFocus();
-    });
+    };
+    syncInitialCenter();
+    requestAnimationFrame(syncInitialCenter);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(syncInitialCenter).catch(() => {});
+    }
   }
 
   renderDeckPills();
@@ -565,11 +581,15 @@ function updateRibbonSpacers() {
   const trail = grid.querySelector('.film-strip-spacer-trail');
   if (!firstCard || !lead || !trail) return;
   const cardW = firstCard.offsetWidth || 368;
-  const pad = Math.max(24, (scroller.clientWidth - cardW) * 0.5);
-  lead.style.flexBasis = `${pad.toFixed(1)}px`;
-  lead.style.width = `${pad.toFixed(1)}px`;
-  trail.style.flexBasis = `${pad.toFixed(1)}px`;
-  trail.style.width = `${pad.toFixed(1)}px`;
+  const gap = 22;
+  const pad = Math.max(0, (scroller.clientWidth - cardW) * 0.5 - gap);
+  const px = `${pad.toFixed(1)}px`;
+  lead.style.flexBasis = px;
+  lead.style.minWidth = px;
+  lead.style.width = px;
+  trail.style.flexBasis = px;
+  trail.style.minWidth = px;
+  trail.style.width = px;
 }
 
 function getCardScrollLeft(idx) {
@@ -815,6 +835,13 @@ function initFilmReplayBar() {
   if (!scroller || !track) return;
 
   let scrollRaf = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    const scrollerObs = new ResizeObserver(() => {
+      updateRibbonSpacers();
+      updateFilmRollFocus();
+    });
+    scrollerObs.observe(scroller);
+  }
   scroller.addEventListener('scroll', () => {
     if (scrollRaf) return;
     scrollRaf = requestAnimationFrame(() => {
@@ -887,8 +914,8 @@ function createExamCard(exam, isArchived, index = 0) {
       window.location.href = `/dashboard?exam=${exam._id}`;
       return;
     }
-    // Clicking cards behind does NOT scroll; only front-most reel opens workspace
-    if (index === activeDeckIndex) {
+    // Clicking cards behind does NOT scroll; only centered reel opens workspace
+    if (card.classList.contains('is-front') || index === activeDeckIndex) {
       stopFilmAutoReplay();
       card.classList.add('is-entering');
       tunnelTravelTarget += 2.2;
@@ -1195,7 +1222,11 @@ document.getElementById('confirmArchiveBtn').onclick = async () => {
   isProcessing = true;
   try {
     const endpoint = archiveMode === 'unarchive' ? 'unarchive' : 'archive';
-    await fetch(`/api/exams/${archiveTargetId}/${endpoint}`, { method: 'PUT' });
+    const targetId = archiveTargetId;
+    await fetch(`/api/exams/${targetId}/${endpoint}`, { method: 'PUT' });
+    if (archiveMode === 'unarchive') {
+      pendingEmergeGoalId = String(targetId);
+    }
     closeArchiveModal();
     await loadExams();
   } catch (err) {
