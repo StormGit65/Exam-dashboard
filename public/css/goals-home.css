@@ -301,13 +301,13 @@ body {
 .archive-rail:hover {
   width: 340px;
   height: 76vh;
-  overflow-y: auto;
+  overflow: hidden;
   border-color: rgba(235, 230, 218, 0.30);
 }
 
-.archive-rail::-webkit-scrollbar { width: 6px; }
-.archive-rail::-webkit-scrollbar-track { background: transparent; }
-.archive-rail::-webkit-scrollbar-thumb { background: rgba(235, 230, 218, 0.24); border-radius: 4px; }
+.archive-rail-content::-webkit-scrollbar { width: 6px; }
+.archive-rail-content::-webkit-scrollbar-track { background: transparent; }
+.archive-rail-content::-webkit-scrollbar-thumb { background: rgba(235, 230, 218, 0.24); border-radius: 4px; }
 
 .archive-rail-icon {
   width: 100%;
@@ -332,7 +332,12 @@ body {
 .archive-rail:hover .archive-rail-title { opacity: 1; transition-delay: 0.1s; }
 .archive-rail-content {
   opacity: 0;
-  width: 304px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
   pointer-events: none;
   transition: opacity 0.2s;
   display: flex;
